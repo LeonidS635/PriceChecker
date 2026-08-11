@@ -1,0 +1,79 @@
+syntax = "proto3";
+
+package session_manager;
+
+option go_package = "github.com/LeonidS635/PriceChecker/backend/services/search/session-manager/pkg/pb/session-manager;smpb";
+
+service SessionManager {
+    // Cached session for user+site; login if missing.
+    rpc Get(GetRequest) returns (GetResponse);
+    // Force re-login and replace cookies.
+    rpc Refresh(RefreshRequest) returns (RefreshResponse);
+    // Drop one user+site session.
+    rpc Delete(DeleteRequest) returns (DeleteResponse);
+    // Drop all sessions for a user.
+    rpc Clear(ClearRequest) returns (ClearResponse);
+}
+
+// HTTP cookie representation used for site auth.
+message Cookie {
+    string name = 1;
+    string value = 2;
+    string path = 3;
+    string domain = 4;
+    bool secure = 5;
+}
+
+// Auth session bound to user and site.
+message Session {
+    string user_id = 1; // uuid
+    uint32 site_id = 2;
+    repeated Cookie cookies = 3;
+}
+
+// ----------------
+// Get
+// ----------------
+
+message GetRequest {
+    string user_id = 1; // uuid
+    uint32 site_id = 2;
+}
+
+message GetResponse {
+    Session session = 1;
+}
+
+// ----------------
+// Refresh
+// ----------------
+
+message RefreshRequest {
+    string user_id = 1; // uuid
+    uint32 site_id = 2;
+}
+
+message RefreshResponse {
+    Session session = 1;
+}
+
+// ----------------
+// Delete
+// ----------------
+
+message DeleteRequest {
+    string user_id = 1; // uuid
+    uint32 site_id = 2;
+}
+
+message DeleteResponse {}
+
+// ----------------
+// Clear
+// ----------------
+
+message ClearRequest {
+    string user_id = 1; // uuid
+}
+
+message ClearResponse {}
