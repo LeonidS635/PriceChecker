@@ -19,24 +19,17 @@ import (
 const _ = grpc.SupportPackageIsVersion9
 
 const (
-	SessionManager_Get_FullMethodName     = "/session_manager.SessionManager/Get"
-	SessionManager_Refresh_FullMethodName = "/session_manager.SessionManager/Refresh"
-	SessionManager_Delete_FullMethodName  = "/session_manager.SessionManager/Delete"
-	SessionManager_Clear_FullMethodName   = "/session_manager.SessionManager/Clear"
+	SessionManager_Ensure_FullMethodName = "/session_manager.SessionManager/Ensure"
 )
 
 // SessionManagerClient is the client API for SessionManager service.
 //
 // For semantics around ctx use and closing/ending streaming RPCs, please refer to https://pkg.go.dev/google.golang.org/grpc/?tab=doc#ClientConn.NewStream.
 type SessionManagerClient interface {
-	// Cached session for user+site; login if missing.
-	Get(ctx context.Context, in *GetRequest, opts ...grpc.CallOption) (*GetResponse, error)
-	// Force re-login and replace cookies.
-	Refresh(ctx context.Context, in *RefreshRequest, opts ...grpc.CallOption) (*RefreshResponse, error)
-	// Drop one user+site session.
-	Delete(ctx context.Context, in *DeleteRequest, opts ...grpc.CallOption) (*DeleteResponse, error)
-	// Drop all sessions for a user.
-	Clear(ctx context.Context, in *ClearRequest, opts ...grpc.CallOption) (*ClearResponse, error)
+	// Ensure session for user+site.
+	// If session is missing, creates new one.
+	// If session is present, returns it. If it is forced to refresh, refreshes it and returns new one.
+	Ensure(ctx context.Context, in *EnsureRequest, opts ...grpc.CallOption) (*EnsureResponse, error)
 }
 
 type sessionManagerClient struct {
@@ -47,40 +40,10 @@ func NewSessionManagerClient(cc grpc.ClientConnInterface) SessionManagerClient {
 	return &sessionManagerClient{cc}
 }
 
-func (c *sessionManagerClient) Get(ctx context.Context, in *GetRequest, opts ...grpc.CallOption) (*GetResponse, error) {
+func (c *sessionManagerClient) Ensure(ctx context.Context, in *EnsureRequest, opts ...grpc.CallOption) (*EnsureResponse, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
-	out := new(GetResponse)
-	err := c.cc.Invoke(ctx, SessionManager_Get_FullMethodName, in, out, cOpts...)
-	if err != nil {
-		return nil, err
-	}
-	return out, nil
-}
-
-func (c *sessionManagerClient) Refresh(ctx context.Context, in *RefreshRequest, opts ...grpc.CallOption) (*RefreshResponse, error) {
-	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
-	out := new(RefreshResponse)
-	err := c.cc.Invoke(ctx, SessionManager_Refresh_FullMethodName, in, out, cOpts...)
-	if err != nil {
-		return nil, err
-	}
-	return out, nil
-}
-
-func (c *sessionManagerClient) Delete(ctx context.Context, in *DeleteRequest, opts ...grpc.CallOption) (*DeleteResponse, error) {
-	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
-	out := new(DeleteResponse)
-	err := c.cc.Invoke(ctx, SessionManager_Delete_FullMethodName, in, out, cOpts...)
-	if err != nil {
-		return nil, err
-	}
-	return out, nil
-}
-
-func (c *sessionManagerClient) Clear(ctx context.Context, in *ClearRequest, opts ...grpc.CallOption) (*ClearResponse, error) {
-	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
-	out := new(ClearResponse)
-	err := c.cc.Invoke(ctx, SessionManager_Clear_FullMethodName, in, out, cOpts...)
+	out := new(EnsureResponse)
+	err := c.cc.Invoke(ctx, SessionManager_Ensure_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -91,14 +54,10 @@ func (c *sessionManagerClient) Clear(ctx context.Context, in *ClearRequest, opts
 // All implementations must embed UnimplementedSessionManagerServer
 // for forward compatibility.
 type SessionManagerServer interface {
-	// Cached session for user+site; login if missing.
-	Get(context.Context, *GetRequest) (*GetResponse, error)
-	// Force re-login and replace cookies.
-	Refresh(context.Context, *RefreshRequest) (*RefreshResponse, error)
-	// Drop one user+site session.
-	Delete(context.Context, *DeleteRequest) (*DeleteResponse, error)
-	// Drop all sessions for a user.
-	Clear(context.Context, *ClearRequest) (*ClearResponse, error)
+	// Ensure session for user+site.
+	// If session is missing, creates new one.
+	// If session is present, returns it. If it is forced to refresh, refreshes it and returns new one.
+	Ensure(context.Context, *EnsureRequest) (*EnsureResponse, error)
 	mustEmbedUnimplementedSessionManagerServer()
 }
 
@@ -109,17 +68,8 @@ type SessionManagerServer interface {
 // pointer dereference when methods are called.
 type UnimplementedSessionManagerServer struct{}
 
-func (UnimplementedSessionManagerServer) Get(context.Context, *GetRequest) (*GetResponse, error) {
-	return nil, status.Errorf(codes.Unimplemented, "method Get not implemented")
-}
-func (UnimplementedSessionManagerServer) Refresh(context.Context, *RefreshRequest) (*RefreshResponse, error) {
-	return nil, status.Errorf(codes.Unimplemented, "method Refresh not implemented")
-}
-func (UnimplementedSessionManagerServer) Delete(context.Context, *DeleteRequest) (*DeleteResponse, error) {
-	return nil, status.Errorf(codes.Unimplemented, "method Delete not implemented")
-}
-func (UnimplementedSessionManagerServer) Clear(context.Context, *ClearRequest) (*ClearResponse, error) {
-	return nil, status.Errorf(codes.Unimplemented, "method Clear not implemented")
+func (UnimplementedSessionManagerServer) Ensure(context.Context, *EnsureRequest) (*EnsureResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method Ensure not implemented")
 }
 func (UnimplementedSessionManagerServer) mustEmbedUnimplementedSessionManagerServer() {}
 func (UnimplementedSessionManagerServer) testEmbeddedByValue()                        {}
@@ -142,74 +92,20 @@ func RegisterSessionManagerServer(s grpc.ServiceRegistrar, srv SessionManagerSer
 	s.RegisterService(&SessionManager_ServiceDesc, srv)
 }
 
-func _SessionManager_Get_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
-	in := new(GetRequest)
+func _SessionManager_Ensure_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(EnsureRequest)
 	if err := dec(in); err != nil {
 		return nil, err
 	}
 	if interceptor == nil {
-		return srv.(SessionManagerServer).Get(ctx, in)
+		return srv.(SessionManagerServer).Ensure(ctx, in)
 	}
 	info := &grpc.UnaryServerInfo{
 		Server:     srv,
-		FullMethod: SessionManager_Get_FullMethodName,
+		FullMethod: SessionManager_Ensure_FullMethodName,
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
-		return srv.(SessionManagerServer).Get(ctx, req.(*GetRequest))
-	}
-	return interceptor(ctx, in, info, handler)
-}
-
-func _SessionManager_Refresh_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
-	in := new(RefreshRequest)
-	if err := dec(in); err != nil {
-		return nil, err
-	}
-	if interceptor == nil {
-		return srv.(SessionManagerServer).Refresh(ctx, in)
-	}
-	info := &grpc.UnaryServerInfo{
-		Server:     srv,
-		FullMethod: SessionManager_Refresh_FullMethodName,
-	}
-	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
-		return srv.(SessionManagerServer).Refresh(ctx, req.(*RefreshRequest))
-	}
-	return interceptor(ctx, in, info, handler)
-}
-
-func _SessionManager_Delete_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
-	in := new(DeleteRequest)
-	if err := dec(in); err != nil {
-		return nil, err
-	}
-	if interceptor == nil {
-		return srv.(SessionManagerServer).Delete(ctx, in)
-	}
-	info := &grpc.UnaryServerInfo{
-		Server:     srv,
-		FullMethod: SessionManager_Delete_FullMethodName,
-	}
-	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
-		return srv.(SessionManagerServer).Delete(ctx, req.(*DeleteRequest))
-	}
-	return interceptor(ctx, in, info, handler)
-}
-
-func _SessionManager_Clear_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
-	in := new(ClearRequest)
-	if err := dec(in); err != nil {
-		return nil, err
-	}
-	if interceptor == nil {
-		return srv.(SessionManagerServer).Clear(ctx, in)
-	}
-	info := &grpc.UnaryServerInfo{
-		Server:     srv,
-		FullMethod: SessionManager_Clear_FullMethodName,
-	}
-	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
-		return srv.(SessionManagerServer).Clear(ctx, req.(*ClearRequest))
+		return srv.(SessionManagerServer).Ensure(ctx, req.(*EnsureRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
@@ -222,20 +118,8 @@ var SessionManager_ServiceDesc = grpc.ServiceDesc{
 	HandlerType: (*SessionManagerServer)(nil),
 	Methods: []grpc.MethodDesc{
 		{
-			MethodName: "Get",
-			Handler:    _SessionManager_Get_Handler,
-		},
-		{
-			MethodName: "Refresh",
-			Handler:    _SessionManager_Refresh_Handler,
-		},
-		{
-			MethodName: "Delete",
-			Handler:    _SessionManager_Delete_Handler,
-		},
-		{
-			MethodName: "Clear",
-			Handler:    _SessionManager_Clear_Handler,
+			MethodName: "Ensure",
+			Handler:    _SessionManager_Ensure_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},

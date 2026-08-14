@@ -8,17 +8,22 @@ import (
 	"syscall"
 
 	"github.com/LeonidS635/PriceChecker/backend/services/search/session-manager/internal/app"
+	"github.com/LeonidS635/PriceChecker/backend/services/search/session-manager/internal/config"
 )
 
 func main() {
 	slog.SetDefault(slog.New(slog.NewJSONHandler(os.Stdout, nil)))
 
-	// TODO: load config
+	cfg, err := config.Load()
+	if err != nil {
+		slog.Error("failed to load config", "err", err)
+		os.Exit(1)
+	}
 
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
 
-	a, err := app.New(ctx)
+	a, err := app.New(ctx, cfg)
 	if err != nil {
 		slog.Error("failed to init app", "err", err)
 		os.Exit(1)

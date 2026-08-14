@@ -57,13 +57,3 @@ func (c *Cache) Delete(ctx context.Context, key string) error {
 
 	return nil
 }
-
-func (c *Cache) Clear(ctx context.Context) error {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-
-	c.cache = make(map[string][]byte)
-	c.expirations = make(map[string]time.Time)
-
-	return nil
-}

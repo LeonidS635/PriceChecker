@@ -4,6 +4,7 @@ import (
 	"context"
 
 	"github.com/LeonidS635/PriceChecker/backend/services/search/pkg/sites"
+	"github.com/LeonidS635/PriceChecker/backend/services/search/session-manager/internal/config"
 	"github.com/LeonidS635/PriceChecker/backend/services/search/session-manager/internal/domain/models"
 	parsersregistry "github.com/LeonidS635/PriceChecker/backend/services/search/session-manager/internal/parsers-registry"
 	"github.com/LeonidS635/PriceChecker/backend/services/search/session-manager/internal/storage"
@@ -15,10 +16,7 @@ import (
 )
 
 type sessionsUseCase interface {
-	Get(ctx context.Context, userID uuid.UUID, siteID sites.ID, username, password string) (*models.Session, error)
-	Refresh(ctx context.Context, userID uuid.UUID, siteID sites.ID, username, password string) (*models.Session, error)
-	Delete(ctx context.Context, userID uuid.UUID, siteID sites.ID) error
-	Clear(ctx context.Context, userID uuid.UUID) error
+	Ensure(ctx context.Context, input usecase.EnsureSessionInput) (*models.Session, error)
 }
 
 type Server struct {
@@ -27,64 +25,41 @@ type Server struct {
 	sessionsUseCase sessionsUseCase
 }
 
-func NewServer(ctx context.Context) (*Server, error) {
+func NewServer(ctx context.Context, cfg config.Config) (*Server, error) {
 	parsersRegistry := parsersregistry.NewRegistry()
-	cookiesStorage := storage.NewCookiesStorage()
-	sessionsUseCase := usecase.NewSessionsUseCase(cookiesStorage, parsersRegistry)
+	cookiesStorage := storage.NewCookiesStorage(storage.Params{
+		CookieTTL:   cfg.Storage.CookieTTL,
+		AuthFailTTL: cfg.Storage.AuthFailTTL,
+	})
+	sessionsUseCase := usecase.NewSessionsUseCase(cookiesStorage, parsersRegistry, usecase.Params{
+		MaxAttempts: cfg.Ensure.MaxAttempts,
+		RetryPause:  cfg.Ensure.RetryPause,
+		LoginBudget: cfg.Ensure.LoginBudget,
+	})
 
 	return &Server{sessionsUseCase: sessionsUseCase}, nil
 }
 
-func (s *Server) Get(ctx context.Context, req *smpb.GetRequest) (*smpb.GetResponse, error) {
+func (s *Server) Ensure(ctx context.Context, req *smpb.EnsureRequest) (*smpb.EnsureResponse, error) {
 	userID, err := uuid.Parse(req.GetUserId())
 	if err != nil {
 		return nil, status.Errorf(codes.InvalidArgument, "invalid user ID: %v", err)
 	}
+	siteID := sites.ID(req.GetSiteId())
+	forceRefresh := req.GetForceRefresh()
+	invalidCookiesGeneration := req.GetInvalidCookiesGeneration()
 
 	// TODO: resolve credentials via credentials-keeper
-	session, err := s.sessionsUseCase.Get(ctx, userID, sites.ID(req.GetSiteId()), "", "")
+	session, err := s.sessionsUseCase.Ensure(ctx, usecase.EnsureSessionInput{
+		UserID:                   userID,
+		SiteID:                   siteID,
+		ForceRefresh:             forceRefresh,
+		InvalidCookiesGeneration: invalidCookiesGeneration,
+	})
 	if err != nil {
 		return nil, err
 	}
-	return &smpb.GetResponse{Session: sessionToProto(session)}, nil
-}
-
-func (s *Server) Refresh(ctx context.Context, req *smpb.RefreshRequest) (*smpb.RefreshResponse, error) {
-	userID, err := uuid.Parse(req.GetUserId())
-	if err != nil {
-		return nil, status.Errorf(codes.InvalidArgument, "invalid user ID: %v", err)
-	}
-
-	// TODO: resolve credentials via credentials-keeper
-	session, err := s.sessionsUseCase.Refresh(ctx, userID, sites.ID(req.GetSiteId()), "", "")
-	if err != nil {
-		return nil, err
-	}
-	return &smpb.RefreshResponse{Session: sessionToProto(session)}, nil
-}
-
-func (s *Server) Delete(ctx context.Context, req *smpb.DeleteRequest) (*smpb.DeleteResponse, error) {
-	userID, err := uuid.Parse(req.GetUserId())
-	if err != nil {
-		return nil, status.Errorf(codes.InvalidArgument, "invalid user ID: %v", err)
-	}
-
-	if err := s.sessionsUseCase.Delete(ctx, userID, sites.ID(req.GetSiteId())); err != nil {
-		return nil, err
-	}
-	return &smpb.DeleteResponse{}, nil
-}
-
-func (s *Server) Clear(ctx context.Context, req *smpb.ClearRequest) (*smpb.ClearResponse, error) {
-	userID, err := uuid.Parse(req.GetUserId())
-	if err != nil {
-		return nil, status.Errorf(codes.InvalidArgument, "invalid user ID: %v", err)
-	}
-
-	if err := s.sessionsUseCase.Clear(ctx, userID); err != nil {
-		return nil, err
-	}
-	return &smpb.ClearResponse{}, nil
+	return &smpb.EnsureResponse{Session: sessionToProto(session)}, nil
 }
 
 func sessionToProto(session *models.Session) *smpb.Session {
@@ -92,8 +67,8 @@ func sessionToProto(session *models.Session) *smpb.Session {
 		return nil
 	}
 
-	cookies := make([]*smpb.Cookie, 0, len(session.Cookies))
-	for _, cookie := range session.Cookies {
+	cookies := make([]*smpb.Cookie, 0, len(session.Cookies.Cookies))
+	for _, cookie := range session.Cookies.Cookies {
 		if cookie == nil {
 			continue
 		}
@@ -107,8 +82,11 @@ func sessionToProto(session *models.Session) *smpb.Session {
 	}
 
 	return &smpb.Session{
-		UserId:  session.UserID.String(),
-		SiteId:  uint32(session.SiteID),
-		Cookies: cookies,
+		UserId: session.UserID.String(),
+		SiteId: uint32(session.SiteID),
+		Cookies: &smpb.Cookies{
+			Cookies:    cookies,
+			Generation: session.Cookies.Generation.Int64(),
+		},
 	}
 }

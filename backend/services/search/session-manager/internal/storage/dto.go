@@ -41,7 +41,10 @@ func (c *cookieDTO) fromModel(model *models.Cookie) {
 }
 
 // Cookies is a slice of cookies
-type cookiesDTO []*cookieDTO
+type cookiesDTO struct {
+	Cookies    []*cookieDTO `json:"cookies"`
+	Generation int64        `json:"generation"`
+}
 
 func (cs cookiesDTO) toBytes() ([]byte, error) {
 	return json.Marshal(cs)
@@ -52,18 +55,24 @@ func (cs *cookiesDTO) fromBytes(bytes []byte) error {
 }
 
 func (cs cookiesDTO) toModel() models.Cookies {
-	cookies := make(models.Cookies, len(cs))
-	for i, cookie := range cs {
+	cookies := make([]*models.Cookie, len(cs.Cookies))
+	for i, cookie := range cs.Cookies {
 		cookies[i] = cookie.toModel()
 	}
-	return cookies
+	return models.Cookies{
+		Cookies:    cookies,
+		Generation: models.GenerationFromInt64(cs.Generation),
+	}
 }
 
 func (cs *cookiesDTO) fromModel(model models.Cookies) {
-	cookies := make(cookiesDTO, len(model))
-	for i, cookie := range model {
+	cookies := make([]*cookieDTO, len(model.Cookies))
+	for i, cookie := range model.Cookies {
 		cookies[i] = &cookieDTO{}
 		cookies[i].fromModel(cookie)
 	}
-	*cs = cookies
+	*cs = cookiesDTO{
+		Cookies:    cookies,
+		Generation: model.Generation.Int64(),
+	}
 }

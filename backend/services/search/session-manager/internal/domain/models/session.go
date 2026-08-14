@@ -8,5 +8,5 @@ import (
 type Session struct {
 	UserID  uuid.UUID
 	SiteID  sites.ID
-	Cookies []*Cookie
+	Cookies Cookies
 }

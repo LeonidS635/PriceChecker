@@ -5,36 +5,32 @@ import (
 	"fmt"
 	"log/slog"
 	"net"
-	"os"
+	"time"
 
+	"github.com/LeonidS635/PriceChecker/backend/services/search/session-manager/internal/config"
 	smpb "github.com/LeonidS635/PriceChecker/backend/services/search/session-manager/pkg/pb/session-manager"
 	"google.golang.org/grpc"
 )
 
-const defaultGRPCAddr = ":50051"
-
 type App struct {
-	addr       string
-	grpcServer *grpc.Server
+	addr            string
+	shutdownTimeout time.Duration
+	grpcServer      *grpc.Server
 }
 
-func New(ctx context.Context) (*App, error) {
-	srv, err := NewServer(ctx)
+func New(ctx context.Context, cfg config.Config) (*App, error) {
+	srv, err := NewServer(ctx, cfg)
 	if err != nil {
 		return nil, err
-	}
-
-	addr := os.Getenv("SESSION_MANAGER_GRPC_ADDR")
-	if addr == "" {
-		addr = defaultGRPCAddr
 	}
 
 	grpcServer := grpc.NewServer()
 	smpb.RegisterSessionManagerServer(grpcServer, srv)
 
 	return &App{
-		addr:       addr,
-		grpcServer: grpcServer,
+		addr:            cfg.Server.GRPCAddr,
+		shutdownTimeout: cfg.Server.ShutdownTimeout,
+		grpcServer:      grpcServer,
 	}, nil
 }
 
@@ -54,5 +50,19 @@ func (a *App) Run(ctx context.Context) error {
 
 func (a *App) Stop(ctx context.Context) {
 	slog.Info("shutting down grpc server")
-	a.grpcServer.GracefulStop()
+
+	done := make(chan struct{})
+	go func() {
+		a.grpcServer.GracefulStop()
+		close(done)
+	}()
+
+	timer := time.NewTimer(a.shutdownTimeout)
+	defer timer.Stop()
+
+	select {
+	case <-done:
+	case <-timer.C:
+		a.grpcServer.Stop()
+	}
 }

@@ -13,10 +13,11 @@ type Cookie struct {
 	Domain string
 	Secure bool
 
-	// ExpiresAt is the time when the cookie expires.
-	// If ExpiresAt is zero, the cookie will expire when the site session is closed.
+	// MaxAge is the time to live of the cookie in seconds.
+	// If MaxAge is zero, the cookie will expire when the site session is closed.
+	// If MaxAge is negative, the cookie has already expired.
 	// Only for internal use.
-	ExpiresAt time.Time
+	MaxAge int
 }
 
 func (c *Cookie) ToHTTP() *http.Cookie {
@@ -30,14 +31,20 @@ func (c *Cookie) ToHTTP() *http.Cookie {
 }
 
 func (c *Cookie) FromHTTP(httpCookie *http.Cookie) {
-	var expiresAt time.Time
+	var maxAge int
 	switch {
-	case httpCookie.MaxAge < 0:
-		expiresAt = time.Now()
 	case httpCookie.MaxAge > 0:
-		expiresAt = time.Now().Add(time.Duration(httpCookie.MaxAge) * time.Second)
+		maxAge = httpCookie.MaxAge
+	case httpCookie.MaxAge == 0 && !httpCookie.Expires.IsZero():
+		if until := time.Until(httpCookie.Expires); until > 0 {
+			maxAge = int(until.Seconds())
+		} else {
+			maxAge = -1
+		}
+	case httpCookie.MaxAge == 0 && httpCookie.Expires.IsZero():
+		maxAge = 0
 	default:
-		expiresAt = httpCookie.Expires
+		maxAge = -1
 	}
 
 	c.Name = httpCookie.Name
@@ -45,25 +52,41 @@ func (c *Cookie) FromHTTP(httpCookie *http.Cookie) {
 	c.Path = httpCookie.Path
 	c.Domain = httpCookie.Domain
 	c.Secure = httpCookie.Secure
-	c.ExpiresAt = expiresAt
+	c.MaxAge = maxAge
 }
 
-// Cookies is a slice of cookies
-type Cookies []*Cookie
+// Cookies is a versioned slice of cookies
+type Cookies struct {
+	Cookies    []*Cookie
+	Generation Generation
+}
 
 func (cs Cookies) ToHTTP() []*http.Cookie {
-	cookies := make([]*http.Cookie, len(cs))
-	for i, cookie := range cs {
+	cookies := make([]*http.Cookie, len(cs.Cookies))
+	for i, cookie := range cs.Cookies {
 		cookies[i] = cookie.ToHTTP()
 	}
 	return cookies
 }
 
 func (cs *Cookies) FromHTTP(httpCookies []*http.Cookie) {
-	cookies := make(Cookies, len(httpCookies))
+	cookies := make([]*Cookie, len(httpCookies))
 	for i, c := range httpCookies {
 		cookies[i] = &Cookie{}
 		cookies[i].FromHTTP(c)
 	}
-	*cs = cookies
+	cs.Cookies = cookies
 }
+
+// Generation is a versioned cookie generation
+type Generation struct{ v int64 }
+
+func NewGeneration() Generation {
+	return Generation{v: time.Now().UnixNano()}
+}
+
+func GenerationFromInt64(v int64) Generation { return Generation{v: v} }
+
+func (g Generation) Int64() int64            { return g.v }
+func (g Generation) After(o Generation) bool { return g.v > o.v }
+func (g Generation) IsZero() bool            { return g.v == 0 }

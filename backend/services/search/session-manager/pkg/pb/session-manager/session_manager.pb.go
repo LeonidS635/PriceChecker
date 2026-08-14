@@ -98,19 +98,72 @@ func (x *Cookie) GetSecure() bool {
 	return false
 }
 
+// Cookies are a collection of HTTP cookies with a generation timestamp.
+type Cookies struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Cookies       []*Cookie              `protobuf:"bytes,1,rep,name=cookies,proto3" json:"cookies,omitempty"`
+	Generation    int64                  `protobuf:"varint,2,opt,name=generation,proto3" json:"generation,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *Cookies) Reset() {
+	*x = Cookies{}
+	mi := &file_session_manager_session_manager_proto_msgTypes[1]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *Cookies) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*Cookies) ProtoMessage() {}
+
+func (x *Cookies) ProtoReflect() protoreflect.Message {
+	mi := &file_session_manager_session_manager_proto_msgTypes[1]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use Cookies.ProtoReflect.Descriptor instead.
+func (*Cookies) Descriptor() ([]byte, []int) {
+	return file_session_manager_session_manager_proto_rawDescGZIP(), []int{1}
+}
+
+func (x *Cookies) GetCookies() []*Cookie {
+	if x != nil {
+		return x.Cookies
+	}
+	return nil
+}
+
+func (x *Cookies) GetGeneration() int64 {
+	if x != nil {
+		return x.Generation
+	}
+	return 0
+}
+
 // Auth session bound to user and site.
 type Session struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	UserId        string                 `protobuf:"bytes,1,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"` // uuid
 	SiteId        uint32                 `protobuf:"varint,2,opt,name=site_id,json=siteId,proto3" json:"site_id,omitempty"`
-	Cookies       []*Cookie              `protobuf:"bytes,3,rep,name=cookies,proto3" json:"cookies,omitempty"`
+	Cookies       *Cookies               `protobuf:"bytes,3,opt,name=cookies,proto3" json:"cookies,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *Session) Reset() {
 	*x = Session{}
-	mi := &file_session_manager_session_manager_proto_msgTypes[1]
+	mi := &file_session_manager_session_manager_proto_msgTypes[2]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -122,7 +175,7 @@ func (x *Session) String() string {
 func (*Session) ProtoMessage() {}
 
 func (x *Session) ProtoReflect() protoreflect.Message {
-	mi := &file_session_manager_session_manager_proto_msgTypes[1]
+	mi := &file_session_manager_session_manager_proto_msgTypes[2]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -135,7 +188,7 @@ func (x *Session) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Session.ProtoReflect.Descriptor instead.
 func (*Session) Descriptor() ([]byte, []int) {
-	return file_session_manager_session_manager_proto_rawDescGZIP(), []int{1}
+	return file_session_manager_session_manager_proto_rawDescGZIP(), []int{2}
 }
 
 func (x *Session) GetUserId() string {
@@ -152,86 +205,37 @@ func (x *Session) GetSiteId() uint32 {
 	return 0
 }
 
-func (x *Session) GetCookies() []*Cookie {
+func (x *Session) GetCookies() *Cookies {
 	if x != nil {
 		return x.Cookies
 	}
 	return nil
 }
 
-type GetRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	UserId        string                 `protobuf:"bytes,1,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"` // uuid
-	SiteId        uint32                 `protobuf:"varint,2,opt,name=site_id,json=siteId,proto3" json:"site_id,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+type EnsureRequest struct {
+	state                    protoimpl.MessageState `protogen:"open.v1"`
+	UserId                   string                 `protobuf:"bytes,1,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"` // uuid
+	SiteId                   uint32                 `protobuf:"varint,2,opt,name=site_id,json=siteId,proto3" json:"site_id,omitempty"`
+	ForceRefresh             bool                   `protobuf:"varint,3,opt,name=force_refresh,json=forceRefresh,proto3" json:"force_refresh,omitempty"`
+	InvalidCookiesGeneration int64                  `protobuf:"varint,4,opt,name=invalid_cookies_generation,json=invalidCookiesGeneration,proto3" json:"invalid_cookies_generation,omitempty"`
+	unknownFields            protoimpl.UnknownFields
+	sizeCache                protoimpl.SizeCache
 }
 
-func (x *GetRequest) Reset() {
-	*x = GetRequest{}
-	mi := &file_session_manager_session_manager_proto_msgTypes[2]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *GetRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*GetRequest) ProtoMessage() {}
-
-func (x *GetRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_session_manager_session_manager_proto_msgTypes[2]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use GetRequest.ProtoReflect.Descriptor instead.
-func (*GetRequest) Descriptor() ([]byte, []int) {
-	return file_session_manager_session_manager_proto_rawDescGZIP(), []int{2}
-}
-
-func (x *GetRequest) GetUserId() string {
-	if x != nil {
-		return x.UserId
-	}
-	return ""
-}
-
-func (x *GetRequest) GetSiteId() uint32 {
-	if x != nil {
-		return x.SiteId
-	}
-	return 0
-}
-
-type GetResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Session       *Session               `protobuf:"bytes,1,opt,name=session,proto3" json:"session,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *GetResponse) Reset() {
-	*x = GetResponse{}
+func (x *EnsureRequest) Reset() {
+	*x = EnsureRequest{}
 	mi := &file_session_manager_session_manager_proto_msgTypes[3]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *GetResponse) String() string {
+func (x *EnsureRequest) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*GetResponse) ProtoMessage() {}
+func (*EnsureRequest) ProtoMessage() {}
 
-func (x *GetResponse) ProtoReflect() protoreflect.Message {
+func (x *EnsureRequest) ProtoReflect() protoreflect.Message {
 	mi := &file_session_manager_session_manager_proto_msgTypes[3]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
@@ -243,92 +247,61 @@ func (x *GetResponse) ProtoReflect() protoreflect.Message {
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use GetResponse.ProtoReflect.Descriptor instead.
-func (*GetResponse) Descriptor() ([]byte, []int) {
+// Deprecated: Use EnsureRequest.ProtoReflect.Descriptor instead.
+func (*EnsureRequest) Descriptor() ([]byte, []int) {
 	return file_session_manager_session_manager_proto_rawDescGZIP(), []int{3}
 }
 
-func (x *GetResponse) GetSession() *Session {
-	if x != nil {
-		return x.Session
-	}
-	return nil
-}
-
-type RefreshRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	UserId        string                 `protobuf:"bytes,1,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"` // uuid
-	SiteId        uint32                 `protobuf:"varint,2,opt,name=site_id,json=siteId,proto3" json:"site_id,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *RefreshRequest) Reset() {
-	*x = RefreshRequest{}
-	mi := &file_session_manager_session_manager_proto_msgTypes[4]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *RefreshRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*RefreshRequest) ProtoMessage() {}
-
-func (x *RefreshRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_session_manager_session_manager_proto_msgTypes[4]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use RefreshRequest.ProtoReflect.Descriptor instead.
-func (*RefreshRequest) Descriptor() ([]byte, []int) {
-	return file_session_manager_session_manager_proto_rawDescGZIP(), []int{4}
-}
-
-func (x *RefreshRequest) GetUserId() string {
+func (x *EnsureRequest) GetUserId() string {
 	if x != nil {
 		return x.UserId
 	}
 	return ""
 }
 
-func (x *RefreshRequest) GetSiteId() uint32 {
+func (x *EnsureRequest) GetSiteId() uint32 {
 	if x != nil {
 		return x.SiteId
 	}
 	return 0
 }
 
-type RefreshResponse struct {
+func (x *EnsureRequest) GetForceRefresh() bool {
+	if x != nil {
+		return x.ForceRefresh
+	}
+	return false
+}
+
+func (x *EnsureRequest) GetInvalidCookiesGeneration() int64 {
+	if x != nil {
+		return x.InvalidCookiesGeneration
+	}
+	return 0
+}
+
+type EnsureResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Session       *Session               `protobuf:"bytes,1,opt,name=session,proto3" json:"session,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
-func (x *RefreshResponse) Reset() {
-	*x = RefreshResponse{}
-	mi := &file_session_manager_session_manager_proto_msgTypes[5]
+func (x *EnsureResponse) Reset() {
+	*x = EnsureResponse{}
+	mi := &file_session_manager_session_manager_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *RefreshResponse) String() string {
+func (x *EnsureResponse) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*RefreshResponse) ProtoMessage() {}
+func (*EnsureResponse) ProtoMessage() {}
 
-func (x *RefreshResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_session_manager_session_manager_proto_msgTypes[5]
+func (x *EnsureResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_session_manager_session_manager_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -339,184 +312,16 @@ func (x *RefreshResponse) ProtoReflect() protoreflect.Message {
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use RefreshResponse.ProtoReflect.Descriptor instead.
-func (*RefreshResponse) Descriptor() ([]byte, []int) {
-	return file_session_manager_session_manager_proto_rawDescGZIP(), []int{5}
+// Deprecated: Use EnsureResponse.ProtoReflect.Descriptor instead.
+func (*EnsureResponse) Descriptor() ([]byte, []int) {
+	return file_session_manager_session_manager_proto_rawDescGZIP(), []int{4}
 }
 
-func (x *RefreshResponse) GetSession() *Session {
+func (x *EnsureResponse) GetSession() *Session {
 	if x != nil {
 		return x.Session
 	}
 	return nil
-}
-
-type DeleteRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	UserId        string                 `protobuf:"bytes,1,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"` // uuid
-	SiteId        uint32                 `protobuf:"varint,2,opt,name=site_id,json=siteId,proto3" json:"site_id,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *DeleteRequest) Reset() {
-	*x = DeleteRequest{}
-	mi := &file_session_manager_session_manager_proto_msgTypes[6]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *DeleteRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*DeleteRequest) ProtoMessage() {}
-
-func (x *DeleteRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_session_manager_session_manager_proto_msgTypes[6]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use DeleteRequest.ProtoReflect.Descriptor instead.
-func (*DeleteRequest) Descriptor() ([]byte, []int) {
-	return file_session_manager_session_manager_proto_rawDescGZIP(), []int{6}
-}
-
-func (x *DeleteRequest) GetUserId() string {
-	if x != nil {
-		return x.UserId
-	}
-	return ""
-}
-
-func (x *DeleteRequest) GetSiteId() uint32 {
-	if x != nil {
-		return x.SiteId
-	}
-	return 0
-}
-
-type DeleteResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *DeleteResponse) Reset() {
-	*x = DeleteResponse{}
-	mi := &file_session_manager_session_manager_proto_msgTypes[7]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *DeleteResponse) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*DeleteResponse) ProtoMessage() {}
-
-func (x *DeleteResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_session_manager_session_manager_proto_msgTypes[7]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use DeleteResponse.ProtoReflect.Descriptor instead.
-func (*DeleteResponse) Descriptor() ([]byte, []int) {
-	return file_session_manager_session_manager_proto_rawDescGZIP(), []int{7}
-}
-
-type ClearRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	UserId        string                 `protobuf:"bytes,1,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"` // uuid
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *ClearRequest) Reset() {
-	*x = ClearRequest{}
-	mi := &file_session_manager_session_manager_proto_msgTypes[8]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *ClearRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*ClearRequest) ProtoMessage() {}
-
-func (x *ClearRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_session_manager_session_manager_proto_msgTypes[8]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use ClearRequest.ProtoReflect.Descriptor instead.
-func (*ClearRequest) Descriptor() ([]byte, []int) {
-	return file_session_manager_session_manager_proto_rawDescGZIP(), []int{8}
-}
-
-func (x *ClearRequest) GetUserId() string {
-	if x != nil {
-		return x.UserId
-	}
-	return ""
-}
-
-type ClearResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *ClearResponse) Reset() {
-	*x = ClearResponse{}
-	mi := &file_session_manager_session_manager_proto_msgTypes[9]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *ClearResponse) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*ClearResponse) ProtoMessage() {}
-
-func (x *ClearResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_session_manager_session_manager_proto_msgTypes[9]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use ClearResponse.ProtoReflect.Descriptor instead.
-func (*ClearResponse) Descriptor() ([]byte, []int) {
-	return file_session_manager_session_manager_proto_rawDescGZIP(), []int{9}
 }
 
 var File_session_manager_session_manager_proto protoreflect.FileDescriptor
@@ -529,34 +334,25 @@ const file_session_manager_session_manager_proto_rawDesc = "" +
 	"\x05value\x18\x02 \x01(\tR\x05value\x12\x12\n" +
 	"\x04path\x18\x03 \x01(\tR\x04path\x12\x16\n" +
 	"\x06domain\x18\x04 \x01(\tR\x06domain\x12\x16\n" +
-	"\x06secure\x18\x05 \x01(\bR\x06secure\"n\n" +
+	"\x06secure\x18\x05 \x01(\bR\x06secure\"\\\n" +
+	"\aCookies\x121\n" +
+	"\acookies\x18\x01 \x03(\v2\x17.session_manager.CookieR\acookies\x12\x1e\n" +
+	"\n" +
+	"generation\x18\x02 \x01(\x03R\n" +
+	"generation\"o\n" +
 	"\aSession\x12\x17\n" +
 	"\auser_id\x18\x01 \x01(\tR\x06userId\x12\x17\n" +
-	"\asite_id\x18\x02 \x01(\rR\x06siteId\x121\n" +
-	"\acookies\x18\x03 \x03(\v2\x17.session_manager.CookieR\acookies\">\n" +
-	"\n" +
-	"GetRequest\x12\x17\n" +
+	"\asite_id\x18\x02 \x01(\rR\x06siteId\x122\n" +
+	"\acookies\x18\x03 \x01(\v2\x18.session_manager.CookiesR\acookies\"\xa4\x01\n" +
+	"\rEnsureRequest\x12\x17\n" +
 	"\auser_id\x18\x01 \x01(\tR\x06userId\x12\x17\n" +
-	"\asite_id\x18\x02 \x01(\rR\x06siteId\"A\n" +
-	"\vGetResponse\x122\n" +
-	"\asession\x18\x01 \x01(\v2\x18.session_manager.SessionR\asession\"B\n" +
-	"\x0eRefreshRequest\x12\x17\n" +
-	"\auser_id\x18\x01 \x01(\tR\x06userId\x12\x17\n" +
-	"\asite_id\x18\x02 \x01(\rR\x06siteId\"E\n" +
-	"\x0fRefreshResponse\x122\n" +
-	"\asession\x18\x01 \x01(\v2\x18.session_manager.SessionR\asession\"A\n" +
-	"\rDeleteRequest\x12\x17\n" +
-	"\auser_id\x18\x01 \x01(\tR\x06userId\x12\x17\n" +
-	"\asite_id\x18\x02 \x01(\rR\x06siteId\"\x10\n" +
-	"\x0eDeleteResponse\"'\n" +
-	"\fClearRequest\x12\x17\n" +
-	"\auser_id\x18\x01 \x01(\tR\x06userId\"\x0f\n" +
-	"\rClearResponse2\xb3\x02\n" +
-	"\x0eSessionManager\x12@\n" +
-	"\x03Get\x12\x1b.session_manager.GetRequest\x1a\x1c.session_manager.GetResponse\x12L\n" +
-	"\aRefresh\x12\x1f.session_manager.RefreshRequest\x1a .session_manager.RefreshResponse\x12I\n" +
-	"\x06Delete\x12\x1e.session_manager.DeleteRequest\x1a\x1f.session_manager.DeleteResponse\x12F\n" +
-	"\x05Clear\x12\x1d.session_manager.ClearRequest\x1a\x1e.session_manager.ClearResponseBhZfgithub.com/LeonidS635/PriceChecker/backend/services/search/session-manager/pkg/pb/session-manager;smpbb\x06proto3"
+	"\asite_id\x18\x02 \x01(\rR\x06siteId\x12#\n" +
+	"\rforce_refresh\x18\x03 \x01(\bR\fforceRefresh\x12<\n" +
+	"\x1ainvalid_cookies_generation\x18\x04 \x01(\x03R\x18invalidCookiesGeneration\"D\n" +
+	"\x0eEnsureResponse\x122\n" +
+	"\asession\x18\x01 \x01(\v2\x18.session_manager.SessionR\asession2[\n" +
+	"\x0eSessionManager\x12I\n" +
+	"\x06Ensure\x12\x1e.session_manager.EnsureRequest\x1a\x1f.session_manager.EnsureResponseBhZfgithub.com/LeonidS635/PriceChecker/backend/services/search/session-manager/pkg/pb/session-manager;smpbb\x06proto3"
 
 var (
 	file_session_manager_session_manager_proto_rawDescOnce sync.Once
@@ -570,33 +366,22 @@ func file_session_manager_session_manager_proto_rawDescGZIP() []byte {
 	return file_session_manager_session_manager_proto_rawDescData
 }
 
-var file_session_manager_session_manager_proto_msgTypes = make([]protoimpl.MessageInfo, 10)
+var file_session_manager_session_manager_proto_msgTypes = make([]protoimpl.MessageInfo, 5)
 var file_session_manager_session_manager_proto_goTypes = []any{
-	(*Cookie)(nil),          // 0: session_manager.Cookie
-	(*Session)(nil),         // 1: session_manager.Session
-	(*GetRequest)(nil),      // 2: session_manager.GetRequest
-	(*GetResponse)(nil),     // 3: session_manager.GetResponse
-	(*RefreshRequest)(nil),  // 4: session_manager.RefreshRequest
-	(*RefreshResponse)(nil), // 5: session_manager.RefreshResponse
-	(*DeleteRequest)(nil),   // 6: session_manager.DeleteRequest
-	(*DeleteResponse)(nil),  // 7: session_manager.DeleteResponse
-	(*ClearRequest)(nil),    // 8: session_manager.ClearRequest
-	(*ClearResponse)(nil),   // 9: session_manager.ClearResponse
+	(*Cookie)(nil),         // 0: session_manager.Cookie
+	(*Cookies)(nil),        // 1: session_manager.Cookies
+	(*Session)(nil),        // 2: session_manager.Session
+	(*EnsureRequest)(nil),  // 3: session_manager.EnsureRequest
+	(*EnsureResponse)(nil), // 4: session_manager.EnsureResponse
 }
 var file_session_manager_session_manager_proto_depIdxs = []int32{
-	0, // 0: session_manager.Session.cookies:type_name -> session_manager.Cookie
-	1, // 1: session_manager.GetResponse.session:type_name -> session_manager.Session
-	1, // 2: session_manager.RefreshResponse.session:type_name -> session_manager.Session
-	2, // 3: session_manager.SessionManager.Get:input_type -> session_manager.GetRequest
-	4, // 4: session_manager.SessionManager.Refresh:input_type -> session_manager.RefreshRequest
-	6, // 5: session_manager.SessionManager.Delete:input_type -> session_manager.DeleteRequest
-	8, // 6: session_manager.SessionManager.Clear:input_type -> session_manager.ClearRequest
-	3, // 7: session_manager.SessionManager.Get:output_type -> session_manager.GetResponse
-	5, // 8: session_manager.SessionManager.Refresh:output_type -> session_manager.RefreshResponse
-	7, // 9: session_manager.SessionManager.Delete:output_type -> session_manager.DeleteResponse
-	9, // 10: session_manager.SessionManager.Clear:output_type -> session_manager.ClearResponse
-	7, // [7:11] is the sub-list for method output_type
-	3, // [3:7] is the sub-list for method input_type
+	0, // 0: session_manager.Cookies.cookies:type_name -> session_manager.Cookie
+	1, // 1: session_manager.Session.cookies:type_name -> session_manager.Cookies
+	2, // 2: session_manager.EnsureResponse.session:type_name -> session_manager.Session
+	3, // 3: session_manager.SessionManager.Ensure:input_type -> session_manager.EnsureRequest
+	4, // 4: session_manager.SessionManager.Ensure:output_type -> session_manager.EnsureResponse
+	4, // [4:5] is the sub-list for method output_type
+	3, // [3:4] is the sub-list for method input_type
 	3, // [3:3] is the sub-list for extension type_name
 	3, // [3:3] is the sub-list for extension extendee
 	0, // [0:3] is the sub-list for field type_name
@@ -613,7 +398,7 @@ func file_session_manager_session_manager_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_session_manager_session_manager_proto_rawDesc), len(file_session_manager_session_manager_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   10,
+			NumMessages:   5,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

@@ -5,14 +5,10 @@ package session_manager;
 option go_package = "github.com/LeonidS635/PriceChecker/backend/services/search/session-manager/pkg/pb/session-manager;smpb";
 
 service SessionManager {
-    // Cached session for user+site; login if missing.
-    rpc Get(GetRequest) returns (GetResponse);
-    // Force re-login and replace cookies.
-    rpc Refresh(RefreshRequest) returns (RefreshResponse);
-    // Drop one user+site session.
-    rpc Delete(DeleteRequest) returns (DeleteResponse);
-    // Drop all sessions for a user.
-    rpc Clear(ClearRequest) returns (ClearResponse);
+    // Ensure session for user+site.
+    // If session is missing, creates new one.
+    // If session is present, returns it. If it is forced to refresh, refreshes it and returns new one.
+    rpc Ensure(EnsureRequest) returns (EnsureResponse);
 }
 
 // HTTP cookie representation used for site auth.
@@ -24,56 +20,30 @@ message Cookie {
     bool secure = 5;
 }
 
+// Cookies are a collection of HTTP cookies with a generation timestamp.
+message Cookies {
+    repeated Cookie cookies = 1;
+    int64 generation = 2;
+}
+
 // Auth session bound to user and site.
 message Session {
     string user_id = 1; // uuid
     uint32 site_id = 2;
-    repeated Cookie cookies = 3;
+    Cookies cookies = 3;
 }
 
 // ----------------
-// Get
+// Ensure
 // ----------------
 
-message GetRequest {
+message EnsureRequest {
     string user_id = 1; // uuid
     uint32 site_id = 2;
+    bool force_refresh = 3;
+    int64 invalid_cookies_generation = 4;
 }
 
-message GetResponse {
+message EnsureResponse {
     Session session = 1;
 }
-
-// ----------------
-// Refresh
-// ----------------
-
-message RefreshRequest {
-    string user_id = 1; // uuid
-    uint32 site_id = 2;
-}
-
-message RefreshResponse {
-    Session session = 1;
-}
-
-// ----------------
-// Delete
-// ----------------
-
-message DeleteRequest {
-    string user_id = 1; // uuid
-    uint32 site_id = 2;
-}
-
-message DeleteResponse {}
-
-// ----------------
-// Clear
-// ----------------
-
-message ClearRequest {
-    string user_id = 1; // uuid
-}
-
-message ClearResponse {}
