@@ -1,4 +1,4 @@
-package resilience
+package middleware
 
 import (
 	"math/rand"
@@ -6,36 +6,38 @@ import (
 	"time"
 
 	"golang.org/x/time/rate"
+
+	"github.com/LeonidS635/PriceChecker/backend/services/search/pkg/resilience/internal/middleware/configs"
 )
 
-type rateLimitTransport struct {
+type RatelimitTransport struct {
 	next        http.RoundTripper
 	limiter     *rate.Limiter
 	sem         chan struct{}
 	startJitter time.Duration
 }
 
-func newRateLimitTransport(next http.RoundTripper, p RateLimitPolicy) *rateLimitTransport {
-	return &rateLimitTransport{
+func NewRatelimitTransport(next http.RoundTripper, cfg configs.Ratelimit) *RatelimitTransport {
+	return &RatelimitTransport{
 		next:        next,
-		limiter:     rate.NewLimiter(rate.Limit(p.RPS), p.Burst),
-		sem:         make(chan struct{}, p.MaxParallel),
-		startJitter: p.StartJitter,
+		limiter:     rate.NewLimiter(rate.Limit(cfg.RPS), cfg.Burst),
+		sem:         make(chan struct{}, cfg.MaxParallel),
+		startJitter: cfg.StartJitter,
 	}
 }
 
-func (t *rateLimitTransport) RoundTrip(req *http.Request) (*http.Response, error) {
+func (t *RatelimitTransport) RoundTrip(req *http.Request) (*http.Response, error) {
 	ctx := req.Context()
 
 	select {
 	case t.sem <- struct{}{}:
 	case <-ctx.Done():
-		return nil, &StatusError{Class: Transient, Err: ctx.Err()}
+		return nil, ctx.Err()
 	}
 	defer func() { <-t.sem }()
 
 	if err := t.limiter.Wait(ctx); err != nil {
-		return nil, &StatusError{Class: Transient, Err: err}
+		return nil, err
 	}
 
 	if t.startJitter > 0 {
@@ -44,7 +46,7 @@ func (t *rateLimitTransport) RoundTrip(req *http.Request) (*http.Response, error
 		select {
 		case <-ctx.Done():
 			timer.Stop()
-			return nil, &StatusError{Class: Transient, Err: ctx.Err()}
+			return nil, ctx.Err()
 		case <-timer.C:
 		}
 	}

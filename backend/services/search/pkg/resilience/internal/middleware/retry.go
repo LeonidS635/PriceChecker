@@ -1,0 +1,175 @@
+package middleware
+
+import (
+	"bytes"
+	"context"
+	"io"
+	"math"
+	"math/rand"
+	"net/http"
+	"strconv"
+	"time"
+
+	"github.com/LeonidS635/PriceChecker/backend/services/search/pkg/resilience/internal/middleware/configs"
+	"github.com/LeonidS635/PriceChecker/backend/services/search/pkg/resilience/reserr"
+)
+
+type RetryTransport struct {
+	next http.RoundTripper
+	cfg  configs.Retry
+}
+
+func NewRetryTransport(next http.RoundTripper, cfg configs.Retry) *RetryTransport {
+	return &RetryTransport{
+		next: next,
+		cfg:  cfg,
+	}
+}
+
+func (t *RetryTransport) RoundTrip(req *http.Request) (*http.Response, error) {
+	ctx := req.Context()
+	if t.cfg.TotalTimeout > 0 {
+		var cancel context.CancelFunc
+		ctx, cancel = context.WithTimeoutCause(
+			ctx, t.cfg.TotalTimeout, reserr.ErrRetryBudgetExceeded,
+		)
+		defer cancel()
+
+		req = req.WithContext(ctx)
+	}
+
+	if err := ensureGetBody(req); err != nil {
+		return nil, err
+	}
+
+	maxAttempts := t.cfg.MaxRetries + 1
+	for attempt := 1; ; attempt++ {
+		if err := rewindBody(req); err != nil {
+			return nil, err
+		}
+
+		resp, err := t.next.RoundTrip(req)
+		if err != nil {
+			if cause := context.Cause(ctx); cause != nil {
+				return resp, cause
+			}
+		}
+
+		if attempt == maxAttempts || !t.cfg.ShouldRetry(resp, err) {
+			return resp, err
+		}
+
+		var retryAfter time.Duration
+		if t.cfg.RespectRetryAfter && resp != nil {
+			retryAfter = parseRetryAfter(resp.Header.Get("Retry-After"))
+			drainAndClose(resp.Body)
+		}
+
+		delay := t.backoff(attempt, retryAfter)
+		timer := time.NewTimer(delay)
+		select {
+		case <-ctx.Done():
+			timer.Stop()
+			return nil, context.Cause(ctx)
+		case <-timer.C:
+		}
+	}
+}
+
+func (t *RetryTransport) backoff(attempt int, retryAfter time.Duration) time.Duration {
+	if t.cfg.RespectRetryAfter && retryAfter > 0 {
+		return min(retryAfter, t.cfg.MaxDelay)
+	}
+	exp := float64(t.cfg.BaseDelay) * math.Pow(2, float64(attempt))
+	if exp > float64(t.cfg.MaxDelay) {
+		exp = float64(t.cfg.MaxDelay)
+	}
+	delay := time.Duration(exp)
+	if t.cfg.JitterFrac > 0 {
+		j := t.cfg.JitterFrac
+		factor := 1 - j + rand.Float64()*(2*j)
+		delay = time.Duration(float64(delay) * factor)
+	}
+	if delay < 0 {
+		delay = 0
+	}
+	return delay
+}
+
+func ensureGetBody(req *http.Request) error {
+	if req.Body == nil || req.Body == http.NoBody {
+		return nil
+	}
+	if req.GetBody != nil {
+		return nil
+	}
+	body, err := io.ReadAll(req.Body)
+	_ = req.Body.Close()
+	if err != nil {
+		return err
+	}
+	req.ContentLength = int64(len(body))
+	req.GetBody = func() (io.ReadCloser, error) {
+		return io.NopCloser(bytes.NewReader(body)), nil
+	}
+	req.Body, _ = req.GetBody()
+	return nil
+}
+
+func rewindBody(req *http.Request) error {
+	if req.GetBody == nil {
+		return nil
+	}
+	body, err := req.GetBody()
+	if err != nil {
+		return err
+	}
+	req.Body = body
+	return nil
+}
+
+func drainAndClose(body io.ReadCloser) {
+	if body == nil {
+		return
+	}
+	_, _ = io.Copy(io.Discard, io.LimitReader(body, 8<<10))
+	_ = body.Close()
+}
+
+func parseRetryAfter(v string) time.Duration {
+	if v == "" {
+		return 0
+	}
+	if secs, err := strconv.Atoi(v); err == nil {
+		if secs < 0 {
+			return 0
+		}
+		return time.Duration(secs) * time.Second
+	}
+	if t, err := httpParseTime(v); err == nil {
+		d := time.Until(t)
+		if d < 0 {
+			return 0
+		}
+		return d
+	}
+	return 0
+}
+
+func httpParseTime(v string) (time.Time, error) {
+	formats := []string{
+		time.RFC1123,
+		time.RFC1123Z,
+		time.RFC850,
+		time.ANSIC,
+	}
+	var lastErr error
+	for _, f := range formats {
+		t, err := time.Parse(f, v)
+		if err == nil {
+			return t, nil
+		}
+		lastErr = err
+	}
+	return time.Time{}, lastErr
+}
