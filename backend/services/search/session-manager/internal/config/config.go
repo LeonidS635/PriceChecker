@@ -13,18 +13,14 @@ const (
 	envCookieTTL         = "SESSION_MANAGER_COOKIE_TTL"
 	envHTTPTimeout       = "SESSION_MANAGER_HTTP_TIMEOUT"
 	envEnsureMaxAttempts = "SESSION_MANAGER_ENSURE_MAX_ATTEMPTS"
-	envEnsureRetryPause  = "SESSION_MANAGER_ENSURE_RETRY_PAUSE"
 	envLoginBudget       = "SESSION_MANAGER_LOGIN_BUDGET"
-	envAuthFailTTL       = "SESSION_MANAGER_AUTHFAIL_TTL"
 
 	defaultGRPCAddr          = ":50051"
 	defaultShutdownTimeout   = 10 * time.Second
 	defaultCookieTTL         = 4 * time.Hour
 	defaultHTTPTimeout       = 60 * time.Second
 	defaultEnsureMaxAttempts = 2
-	defaultEnsureRetryPause  = 500 * time.Millisecond
 	defaultLoginBudget       = 5 * time.Minute
-	defaultAuthFailTTL       = 15 * time.Minute
 )
 
 type Config struct {
@@ -40,8 +36,7 @@ type Server struct {
 }
 
 type Storage struct {
-	CookieTTL   time.Duration
-	AuthFailTTL time.Duration
+	CookieTTL time.Duration
 }
 
 type HTTP struct {
@@ -50,7 +45,6 @@ type HTTP struct {
 
 type Ensure struct {
 	MaxAttempts int
-	RetryPause  time.Duration
 	LoginBudget time.Duration
 }
 
@@ -76,15 +70,7 @@ func Load() (Config, error) {
 	if err != nil {
 		return Config{}, err
 	}
-	retryPause, err := parseDuration(envEnsureRetryPause, os.Getenv(envEnsureRetryPause), defaultEnsureRetryPause)
-	if err != nil {
-		return Config{}, err
-	}
 	loginBudget, err := parseDuration(envLoginBudget, os.Getenv(envLoginBudget), defaultLoginBudget)
-	if err != nil {
-		return Config{}, err
-	}
-	authFailTTL, err := parseDuration(envAuthFailTTL, os.Getenv(envAuthFailTTL), defaultAuthFailTTL)
 	if err != nil {
 		return Config{}, err
 	}
@@ -95,15 +81,13 @@ func Load() (Config, error) {
 			ShutdownTimeout: shutdownTimeout,
 		},
 		Storage: Storage{
-			CookieTTL:   cookieTTL,
-			AuthFailTTL: authFailTTL,
+			CookieTTL: cookieTTL,
 		},
 		HTTP: HTTP{
 			Timeout: httpTimeout,
 		},
 		Ensure: Ensure{
 			MaxAttempts: maxAttempts,
-			RetryPause:  retryPause,
 			LoginBudget: loginBudget,
 		},
 	}
@@ -124,9 +108,7 @@ func (c Config) validate() error {
 		{envShutdownTimeout, c.Server.ShutdownTimeout},
 		{envCookieTTL, c.Storage.CookieTTL},
 		{envHTTPTimeout, c.HTTP.Timeout},
-		{envEnsureRetryPause, c.Ensure.RetryPause},
 		{envLoginBudget, c.Ensure.LoginBudget},
-		{envAuthFailTTL, c.Storage.AuthFailTTL},
 	} {
 		if item.d <= 0 {
 			return fmt.Errorf("%s must be a positive duration", item.env)

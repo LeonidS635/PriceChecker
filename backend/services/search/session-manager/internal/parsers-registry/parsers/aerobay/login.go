@@ -2,59 +2,50 @@ package aerobay
 
 import (
 	"context"
-	"fmt"
+	"errors"
 	"net/http"
 
-	"github.com/LeonidS635/PriceChecker/backend/services/search/session-manager/internal/parsers-registry/parsers/common"
 	"github.com/gocolly/colly/v2"
+
+	"github.com/LeonidS635/PriceChecker/backend/services/search/pkg/collyx"
+	"github.com/LeonidS635/PriceChecker/backend/services/search/session-manager/internal/domain/apperror"
 )
 
-func (AeroBay) Login(ctx context.Context, username, password string) ([]*http.Cookie, error) {
-	tokenC := colly.NewCollector(
-		colly.AllowedDomains(domain),
-		colly.UserAgent(common.UserAgent),
-	)
-	tokenC.SetRequestTimeout(common.Timeout)
-	loginC := tokenC.Clone()
+func (a AeroBay) Login(ctx context.Context, username, password string) ([]*http.Cookie, error) {
+	session := collyx.NewCollectorSession(append(a.collectorOpts, collyx.WithContext(ctx))...)
 
-	var csrfToken string
-	var loginError error
+	tokenC := session.NewCollector()
+	loginC := session.NewCollector()
 
 	// Set up HTML parsing for CSRF token
+	var csrfToken string
 	tokenC.OnHTML(
-		"input[name=\"_csrf\"]", func(e *colly.HTMLElement) {
+		"input[name=\"_csrf\"]", func(e *colly.HTMLElement) error {
 			csrfToken = e.Attr("value")
-		},
-	)
-	tokenC.OnError(
-		func(_ *colly.Response, err error) {
-			loginError = err
+			return nil
 		},
 	)
 
 	// Visit base URL to get CSRF token
-	if err := tokenC.Visit(baseURL); err != nil {
-		return nil, fmt.Errorf("failed to visit base URL: %w", err)
-	}
-	if loginError != nil {
-		return nil, fmt.Errorf("failed to visit base URL: %w", loginError)
+	if err := tokenC.Visit(baseURL, nil); err != nil {
+		return nil, err
 	}
 	if csrfToken == "" {
-		return nil, fmt.Errorf("csrf token not found")
+		return nil, &apperror.Error{
+			Kind:  apperror.ErrSiteChanged,
+			Cause: errors.New("csrf token not found"),
+		}
 	}
 
 	// Set up login success detection
-	var loginSuccess bool
 	loginC.OnResponseHeaders(
-		func(r *colly.Response) {
-			if r.Request.URL.String() == meURL {
-				loginSuccess = true
+		func(r *colly.Response) error {
+			if r.Request.URL.String() != meURL {
+				return &apperror.Error{
+					Kind: apperror.ErrInvalidCredentials,
+				}
 			}
-		},
-	)
-	loginC.OnError(
-		func(_ *colly.Response, err error) {
-			loginError = err
+			return nil
 		},
 	)
 
@@ -63,14 +54,8 @@ func (AeroBay) Login(ctx context.Context, username, password string) ([]*http.Co
 		"_csrf":    csrfToken,
 		"userName": username,
 		"password": password,
-	}); err != nil {
-		return nil, fmt.Errorf("failed to post login request: %w", err)
-	}
-	if loginError != nil {
-		return nil, fmt.Errorf("failed to post login request: %w", loginError)
-	}
-	if !loginSuccess {
-		return nil, fmt.Errorf("incorrect username and/or password")
+	}, nil); err != nil {
+		return nil, err
 	}
 
 	return loginC.Cookies(baseURL), nil

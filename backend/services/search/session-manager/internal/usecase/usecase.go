@@ -13,7 +13,6 @@ import (
 
 type Params struct {
 	MaxAttempts int
-	RetryPause  time.Duration
 	LoginBudget time.Duration
 }
 

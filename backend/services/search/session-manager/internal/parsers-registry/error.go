@@ -1,13 +1,32 @@
 package parsersregistry
 
-import "fmt"
+import (
+	"context"
+	"errors"
 
-type Error struct {
-	ParserName string
-	Operation  string
-	Err        error
-}
+	"github.com/LeonidS635/PriceChecker/backend/services/search/pkg/sites"
+	"github.com/LeonidS635/PriceChecker/backend/services/search/session-manager/internal/domain/apperror"
+)
 
-func (e Error) Error() string {
-	return fmt.Sprintf("Failed to %s for %s: %s", e.Operation, e.ParserName, e.Err)
+func normalizeError(siteID sites.ID, operation apperror.Operation, err error) error {
+	if err == nil {
+		return nil
+	}
+	if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
+		return err
+	}
+
+	var appErr *apperror.Error
+	if errors.As(err, &appErr) {
+		appErr.SiteID = siteID
+		appErr.Operation = operation
+		return appErr
+	}
+
+	return &apperror.Error{
+		Kind:      apperror.ErrInternal,
+		SiteID:    siteID,
+		Operation: operation,
+		Cause:     err,
+	}
 }

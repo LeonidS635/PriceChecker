@@ -3,11 +3,12 @@ package usecase
 import (
 	"context"
 	"fmt"
-	"time"
+	"log/slog"
+
+	"github.com/google/uuid"
 
 	"github.com/LeonidS635/PriceChecker/backend/services/search/pkg/sites"
 	"github.com/LeonidS635/PriceChecker/backend/services/search/session-manager/internal/domain/models"
-	"github.com/google/uuid"
 )
 
 type EnsureSessionInput struct {
@@ -15,45 +16,29 @@ type EnsureSessionInput struct {
 	SiteID                   sites.ID
 	Username                 string
 	Password                 string
-	ForceRefresh             bool
-	InvalidCookiesGeneration int64
+	InvalidCookiesGeneration models.Generation
 }
 
 func (uc *SessionsUseCase) Ensure(ctx context.Context, input EnsureSessionInput) (*models.Session, error) {
-	// Try to get cookies from cache if not forced to refresh
-	if !input.ForceRefresh {
-		cookies, ok, err := uc.cookiesStorage.Get(ctx, input.UserID, input.SiteID)
-		if err != nil {
-			return nil, err
-		}
-		if ok {
-			return &models.Session{
-				UserID:  input.UserID,
-				SiteID:  input.SiteID,
-				Cookies: cookies,
-			}, nil
-		}
+	cookies, ok, err := uc.cookiesStorage.Get(ctx, input.UserID, input.SiteID)
+	if err != nil {
+		return nil, err
+	}
+	if ok && cookies.Generation.After(input.InvalidCookiesGeneration) {
+		return &models.Session{
+			UserID:  input.UserID,
+			SiteID:  input.SiteID,
+			Cookies: cookies,
+		}, nil
 	}
 
-	// If cookies not found or forced to refresh, refresh cookies
-	var (
-		cookies models.Cookies
-		err     error
-	)
-	for attempt := 0; attempt < uc.params.MaxAttempts; attempt++ {
-		if attempt > 0 {
-			select {
-			case <-ctx.Done():
-				return nil, ctx.Err()
-			case <-time.After(uc.params.RetryPause):
-			}
-		}
-
+	// If cookies not found or outdated, refresh
+	for range uc.params.MaxAttempts {
 		cookies, err = uc.refreshCookies(ctx, input)
 		if err != nil {
 			return nil, err
 		}
-		if cookies.Generation.After(models.GenerationFromInt64(input.InvalidCookiesGeneration)) {
+		if cookies.Generation.After(input.InvalidCookiesGeneration) {
 			return &models.Session{
 				UserID:  input.UserID,
 				SiteID:  input.SiteID,
@@ -74,7 +59,7 @@ func (uc *SessionsUseCase) refreshCookies(ctx context.Context, input EnsureSessi
 		if err != nil {
 			return models.Cookies{}, err
 		}
-		if ok && cachedCookies.Generation.After(models.GenerationFromInt64(input.InvalidCookiesGeneration)) {
+		if ok && cachedCookies.Generation.After(input.InvalidCookiesGeneration) {
 			return cachedCookies, nil
 		}
 
@@ -88,11 +73,21 @@ func (uc *SessionsUseCase) refreshCookies(ctx context.Context, input EnsureSessi
 
 		setCookies, err := uc.cookiesStorage.Set(ctx, input.UserID, input.SiteID, newCookies)
 		if err != nil {
-			if err := uc.parsersRegistry.Logout(ctx, input.SiteID, rawCookies); err != nil {
-				// TODO: log error
+			if logoutErr := uc.parsersRegistry.Logout(ctx, input.SiteID, rawCookies); logoutErr != nil {
+				slog.Error("rollback logout after failed cookie save",
+					"site_id", input.SiteID, "save_err", err, "logout_err", logoutErr)
 			}
 			return models.Cookies{}, err
 		}
+
+		// TODO: ПОДУМАТЬ НАД ЭТИМ
+		// ВОЗМОЖНО ЛОГАУТ ИСПОРТИТ НОВУЮ СЕССИЮ
+		if ok && len(cachedCookies.Cookies) > 0 {
+			if logoutErr := uc.parsersRegistry.Logout(ctx, input.SiteID, cachedCookies.ToHTTP()); logoutErr != nil {
+				slog.Warn("previous session logout failed", "site_id", input.SiteID, "err", logoutErr)
+			}
+		}
+
 		return setCookies, nil
 	})
 

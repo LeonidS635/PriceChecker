@@ -21,7 +21,7 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
-// HTTP cookie representation used for site auth.
+// HTTP cookie used for site authentication.
 type Cookie struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Name          string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
@@ -98,7 +98,9 @@ func (x *Cookie) GetSecure() bool {
 	return false
 }
 
-// Cookies are a collection of HTTP cookies with a generation timestamp.
+// Versioned cookie set. generation is a monotonic opaque token assigned
+// when the session is stored; clients must treat it as opaque and only
+// compare it for freshness.
 type Cookies struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Cookies       []*Cookie              `protobuf:"bytes,1,rep,name=cookies,proto3" json:"cookies,omitempty"`
@@ -151,7 +153,7 @@ func (x *Cookies) GetGeneration() int64 {
 	return 0
 }
 
-// Auth session bound to user and site.
+// Auth session bound to a user and site.
 type Session struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	UserId        string                 `protobuf:"bytes,1,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"` // uuid
@@ -213,11 +215,12 @@ func (x *Session) GetCookies() *Cookies {
 }
 
 type EnsureRequest struct {
-	state                    protoimpl.MessageState `protogen:"open.v1"`
-	UserId                   string                 `protobuf:"bytes,1,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"` // uuid
-	SiteId                   uint32                 `protobuf:"varint,2,opt,name=site_id,json=siteId,proto3" json:"site_id,omitempty"`
-	ForceRefresh             bool                   `protobuf:"varint,3,opt,name=force_refresh,json=forceRefresh,proto3" json:"force_refresh,omitempty"`
-	InvalidCookiesGeneration int64                  `protobuf:"varint,4,opt,name=invalid_cookies_generation,json=invalidCookiesGeneration,proto3" json:"invalid_cookies_generation,omitempty"`
+	state  protoimpl.MessageState `protogen:"open.v1"`
+	UserId string                 `protobuf:"bytes,1,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"` // uuid
+	SiteId uint32                 `protobuf:"varint,2,opt,name=site_id,json=siteId,proto3" json:"site_id,omitempty"`
+	// Generation of cookies the caller considers invalid.
+	// 0 means "any cached session is acceptable".
+	InvalidCookiesGeneration int64 `protobuf:"varint,3,opt,name=invalid_cookies_generation,json=invalidCookiesGeneration,proto3" json:"invalid_cookies_generation,omitempty"`
 	unknownFields            protoimpl.UnknownFields
 	sizeCache                protoimpl.SizeCache
 }
@@ -264,13 +267,6 @@ func (x *EnsureRequest) GetSiteId() uint32 {
 		return x.SiteId
 	}
 	return 0
-}
-
-func (x *EnsureRequest) GetForceRefresh() bool {
-	if x != nil {
-		return x.ForceRefresh
-	}
-	return false
 }
 
 func (x *EnsureRequest) GetInvalidCookiesGeneration() int64 {
@@ -343,12 +339,11 @@ const file_session_manager_session_manager_proto_rawDesc = "" +
 	"\aSession\x12\x17\n" +
 	"\auser_id\x18\x01 \x01(\tR\x06userId\x12\x17\n" +
 	"\asite_id\x18\x02 \x01(\rR\x06siteId\x122\n" +
-	"\acookies\x18\x03 \x01(\v2\x18.session_manager.CookiesR\acookies\"\xa4\x01\n" +
+	"\acookies\x18\x03 \x01(\v2\x18.session_manager.CookiesR\acookies\"\x7f\n" +
 	"\rEnsureRequest\x12\x17\n" +
 	"\auser_id\x18\x01 \x01(\tR\x06userId\x12\x17\n" +
-	"\asite_id\x18\x02 \x01(\rR\x06siteId\x12#\n" +
-	"\rforce_refresh\x18\x03 \x01(\bR\fforceRefresh\x12<\n" +
-	"\x1ainvalid_cookies_generation\x18\x04 \x01(\x03R\x18invalidCookiesGeneration\"D\n" +
+	"\asite_id\x18\x02 \x01(\rR\x06siteId\x12<\n" +
+	"\x1ainvalid_cookies_generation\x18\x03 \x01(\x03R\x18invalidCookiesGeneration\"D\n" +
 	"\x0eEnsureResponse\x122\n" +
 	"\asession\x18\x01 \x01(\v2\x18.session_manager.SessionR\asession2[\n" +
 	"\x0eSessionManager\x12I\n" +

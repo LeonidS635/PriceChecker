@@ -2,17 +2,20 @@ package app
 
 import (
 	"context"
+	"errors"
+
+	"github.com/google/uuid"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
 
 	"github.com/LeonidS635/PriceChecker/backend/services/search/pkg/sites"
 	"github.com/LeonidS635/PriceChecker/backend/services/search/session-manager/internal/config"
+	"github.com/LeonidS635/PriceChecker/backend/services/search/session-manager/internal/domain/apperror"
 	"github.com/LeonidS635/PriceChecker/backend/services/search/session-manager/internal/domain/models"
 	parsersregistry "github.com/LeonidS635/PriceChecker/backend/services/search/session-manager/internal/parsers-registry"
 	"github.com/LeonidS635/PriceChecker/backend/services/search/session-manager/internal/storage"
 	"github.com/LeonidS635/PriceChecker/backend/services/search/session-manager/internal/usecase"
 	smpb "github.com/LeonidS635/PriceChecker/backend/services/search/session-manager/pkg/pb/session-manager"
-	"github.com/google/uuid"
-	"google.golang.org/grpc/codes"
-	"google.golang.org/grpc/status"
 )
 
 type sessionsUseCase interface {
@@ -28,12 +31,10 @@ type Server struct {
 func NewServer(ctx context.Context, cfg config.Config) (*Server, error) {
 	parsersRegistry := parsersregistry.NewRegistry()
 	cookiesStorage := storage.NewCookiesStorage(storage.Params{
-		CookieTTL:   cfg.Storage.CookieTTL,
-		AuthFailTTL: cfg.Storage.AuthFailTTL,
+		CookieTTL: cfg.Storage.CookieTTL,
 	})
 	sessionsUseCase := usecase.NewSessionsUseCase(cookiesStorage, parsersRegistry, usecase.Params{
 		MaxAttempts: cfg.Ensure.MaxAttempts,
-		RetryPause:  cfg.Ensure.RetryPause,
 		LoginBudget: cfg.Ensure.LoginBudget,
 	})
 
@@ -46,20 +47,43 @@ func (s *Server) Ensure(ctx context.Context, req *smpb.EnsureRequest) (*smpb.Ens
 		return nil, status.Errorf(codes.InvalidArgument, "invalid user ID: %v", err)
 	}
 	siteID := sites.ID(req.GetSiteId())
-	forceRefresh := req.GetForceRefresh()
-	invalidCookiesGeneration := req.GetInvalidCookiesGeneration()
+	invalidCookiesGeneration := models.GenerationFromInt64(req.GetInvalidCookiesGeneration())
 
 	// TODO: resolve credentials via credentials-keeper
 	session, err := s.sessionsUseCase.Ensure(ctx, usecase.EnsureSessionInput{
 		UserID:                   userID,
 		SiteID:                   siteID,
-		ForceRefresh:             forceRefresh,
 		InvalidCookiesGeneration: invalidCookiesGeneration,
 	})
 	if err != nil {
-		return nil, err
+		return nil, errToGRPC(err)
 	}
 	return &smpb.EnsureResponse{Session: sessionToProto(session)}, nil
+}
+
+func errToGRPC(err error) error {
+	switch {
+	case errors.Is(err, context.Canceled):
+		return status.Error(codes.Canceled, err.Error())
+
+	case errors.Is(err, context.DeadlineExceeded):
+		return status.Error(codes.DeadlineExceeded, err.Error())
+
+	case errors.Is(err, apperror.ErrInvalidCredentials):
+		return status.Error(codes.Unauthenticated, err.Error())
+
+	case errors.Is(err, apperror.ErrUnsupportedSite):
+		return status.Error(codes.InvalidArgument, err.Error())
+
+	case errors.Is(err, apperror.ErrSiteChanged):
+		return status.Error(codes.FailedPrecondition, err.Error())
+
+	case errors.Is(err, apperror.ErrUnexpectedStatusCode), errors.Is(err, apperror.ErrUpstreamUnavailable):
+		return status.Error(codes.Unavailable, err.Error())
+
+	default:
+		return status.Error(codes.Internal, err.Error())
+	}
 }
 
 func sessionToProto(session *models.Session) *smpb.Session {

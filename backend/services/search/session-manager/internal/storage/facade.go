@@ -12,8 +12,7 @@ import (
 )
 
 type Params struct {
-	CookieTTL   time.Duration
-	AuthFailTTL time.Duration
+	CookieTTL time.Duration
 }
 
 type storage interface {

@@ -26,9 +26,15 @@ const (
 //
 // For semantics around ctx use and closing/ending streaming RPCs, please refer to https://pkg.go.dev/google.golang.org/grpc/?tab=doc#ClientConn.NewStream.
 type SessionManagerClient interface {
-	// Ensure session for user+site.
-	// If session is missing, creates new one.
-	// If session is present, returns it. If it is forced to refresh, refreshes it and returns new one.
+	// Ensure returns a valid auth session for user+site.
+	//
+	// If a cached session exists with generation strictly greater than
+	// invalid_cookies_generation, it is returned as-is.
+	// Otherwise the service logs in and returns a newly issued session.
+	//
+	// Pass invalid_cookies_generation = 0 to accept any existing session
+	// (or create one if missing). After a search 401, pass the generation
+	// of the cookies that failed so Ensure will not return the same set.
 	Ensure(ctx context.Context, in *EnsureRequest, opts ...grpc.CallOption) (*EnsureResponse, error)
 }
 
@@ -54,9 +60,15 @@ func (c *sessionManagerClient) Ensure(ctx context.Context, in *EnsureRequest, op
 // All implementations must embed UnimplementedSessionManagerServer
 // for forward compatibility.
 type SessionManagerServer interface {
-	// Ensure session for user+site.
-	// If session is missing, creates new one.
-	// If session is present, returns it. If it is forced to refresh, refreshes it and returns new one.
+	// Ensure returns a valid auth session for user+site.
+	//
+	// If a cached session exists with generation strictly greater than
+	// invalid_cookies_generation, it is returned as-is.
+	// Otherwise the service logs in and returns a newly issued session.
+	//
+	// Pass invalid_cookies_generation = 0 to accept any existing session
+	// (or create one if missing). After a search 401, pass the generation
+	// of the cookies that failed so Ensure will not return the same set.
 	Ensure(context.Context, *EnsureRequest) (*EnsureResponse, error)
 	mustEmbedUnimplementedSessionManagerServer()
 }
