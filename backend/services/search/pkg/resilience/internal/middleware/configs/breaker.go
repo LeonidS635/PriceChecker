@@ -18,7 +18,7 @@ type Breaker struct {
 	TripOn      []failures.ErrType
 }
 
-func BreakerFromPolicy(p policy.Breaker) Breaker {
+func BreakerFromPolicy(name string, p policy.Breaker) Breaker {
 	tripOn := make([]failures.ErrType, 0, len(p.TripOn))
 	for _, e := range p.TripOn {
 		if e, ok := e.(failures.ErrType); ok {
@@ -27,7 +27,7 @@ func BreakerFromPolicy(p policy.Breaker) Breaker {
 	}
 
 	return Breaker{
-		Name:        p.Name,
+		Name:        name,
 		Threshold:   p.Threshold,
 		Cooldown:    p.Cooldown,
 		HalfOpenMax: p.HalfOpenMax,

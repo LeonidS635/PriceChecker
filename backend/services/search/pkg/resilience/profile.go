@@ -40,7 +40,7 @@ type option func(*Profile)
 
 // NewProfile builds a Profile from options.
 func NewProfile(name string, opts ...option) Profile {
-	var p Profile
+	p := Profile{name: name}
 	for _, opt := range opts {
 		opt(&p)
 	}
@@ -72,7 +72,7 @@ func WithBreaker(p policy.Breaker) option {
 	return func(prof *Profile) {
 		prof.setLayer(profileLayer{
 			priority: priorityBreaker,
-			cfg:      configs.BreakerFromPolicy(p),
+			cfg:      configs.BreakerFromPolicy(prof.name, p),
 		})
 	}
 }

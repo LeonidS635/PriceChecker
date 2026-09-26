@@ -60,8 +60,10 @@ func (t *RetryTransport) RoundTrip(req *http.Request) (*http.Response, error) {
 		}
 
 		var retryAfter time.Duration
-		if t.cfg.RespectRetryAfter && resp != nil {
-			retryAfter = parseRetryAfter(resp.Header.Get("Retry-After"))
+		if resp != nil {
+			if t.cfg.RespectRetryAfter {
+				retryAfter = parseRetryAfter(resp.Header.Get("Retry-After"))
+			}
 			drainAndClose(resp.Body)
 		}
 

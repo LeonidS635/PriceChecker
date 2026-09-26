@@ -2,7 +2,6 @@ package middleware
 
 import (
 	"errors"
-	"fmt"
 	"net/http"
 
 	"github.com/sony/gobreaker/v2"
@@ -27,9 +26,6 @@ func NewBreakerTransport(next http.RoundTripper, cfg configs.Breaker) *BreakerTr
 		Timeout:     cfg.Cooldown,
 		ReadyToTrip: func(counts gobreaker.Counts) bool {
 			return counts.ConsecutiveFailures >= cfg.Threshold
-		},
-		OnStateChange: func(name string, from, to gobreaker.State) {
-			fmt.Printf("circuit breaker '%s' state changed from %s to %s\n", name, from, to)
 		},
 	}
 	return &BreakerTransport{
