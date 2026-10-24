@@ -1,6 +1,7 @@
 package collyx
 
 import (
+	"errors"
 	"io"
 	"net/http"
 	"net/url"
@@ -17,6 +18,11 @@ type errSink interface {
 	Reset()
 }
 
+type htmlRequirement struct {
+	selector string
+	hits     int
+}
+
 // Collector wraps a Colly collector.
 // It configures OnError automatically and returns the first error encountered by a request.
 type Collector struct {
@@ -24,9 +30,9 @@ type Collector struct {
 
 	failures  errSink
 	errMapper ErrorMapper
-	errCaught bool
 
-	codesToIgnore []int
+	codesToSuppress []int
+	requiredHTML    []*htmlRequirement
 }
 
 // NewCollector creates an isolated collector.
@@ -38,23 +44,42 @@ func NewCollector(options ...Option) *Collector {
 	applyDefaults(c)
 	applyOptions(c, options...)
 
-	c.onError(c.errMapper)
+	c.bindLifecycle()
 
 	return c
 }
 
-// --- Callbacks ---
-
-func (c *Collector) onError(errMapper ErrorMapper) {
+func (c *Collector) bindLifecycle() {
 	c.c.OnError(func(r *colly.Response, err error) {
-		c.errCaught = true
-
-		if r != nil && slices.Contains(c.codesToIgnore, r.StatusCode) {
+		if r != nil && slices.Contains(c.codesToSuppress, r.StatusCode) {
+			c.failures.Record(errSuppressed)
 			return
 		}
-		c.failures.Record(errMapper(r, err))
+
+		if mapped := c.errMapper(r, err); mapped != nil {
+			c.failures.Record(mapped)
+		} else {
+			c.failures.Record(errSuppressed)
+		}
+	})
+
+	c.c.OnScraped(func(_ *colly.Response) {
+		if c.failures.Err() != nil {
+			return
+		}
+
+		for _, req := range c.requiredHTML {
+			if req.hits == 0 {
+				c.failures.Record(&ExtractionError{
+					Path:  req.selector,
+					Cause: errElementNotFound,
+				})
+			}
+		}
 	})
 }
+
+// --- Callbacks ---
 
 func (c *Collector) OnResponse(callback func(response *colly.Response) error) {
 	c.c.OnResponse(func(r *colly.Response) {
@@ -71,6 +96,24 @@ func (c *Collector) OnResponseHeaders(callback func(response *colly.Response) er
 func (c *Collector) OnHTML(selector string, callback func(e *colly.HTMLElement) error) {
 	c.c.OnHTML(selector, func(e *colly.HTMLElement) {
 		c.failures.Record(callback(e))
+	})
+}
+
+// OnHTMLRequired registers a callback over an Extractor rooted at selector.
+// The selector must match at least once per Request. Sticky extraction errors
+// from the Extractor are recorded automatically (in addition to the callback's return).
+func (c *Collector) OnHTMLRequired(selector string, callback func(x *Extractor) error) {
+	req := &htmlRequirement{selector: selector}
+	c.requiredHTML = append(c.requiredHTML, req)
+
+	c.c.OnHTML(selector, func(e *colly.HTMLElement) {
+		req.hits++
+
+		x := Extract(e.DOM, selector)
+		err := callback(x)
+
+		c.failures.Record(x.Err())
+		c.failures.Record(err)
 	})
 }
 
@@ -99,18 +142,27 @@ func (c *Collector) Post(urls string, data map[string]string, hdr http.Header) e
 }
 
 func (c *Collector) Request(method, url string, data io.Reader, ctx *colly.Context, hdr http.Header) error {
-	// Reset state
-	c.failures.Reset()
-	c.errCaught = false
+	c.resetState()
 
-	rawErr := c.c.Request(method, url, data, ctx, hdr)
+	requestErr := c.c.Request(method, url, data, ctx, hdr)
+	callbackErr := c.failures.Err()
 
-	if callbackErr := c.failures.Err(); c.errCaught || callbackErr != nil {
+	if callbackErr != nil {
+		if errors.Is(callbackErr, errSuppressed) {
+			return nil
+		}
 		return callbackErr
 	}
-	if rawErr != nil {
-		return c.errMapper(nil, rawErr)
+	if requestErr != nil {
+		return c.errMapper(nil, requestErr)
 	}
 
 	return nil
+}
+
+func (c *Collector) resetState() {
+	c.failures.Reset()
+	for _, req := range c.requiredHTML {
+		req.hits = 0
+	}
 }

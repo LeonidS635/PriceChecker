@@ -2,7 +2,6 @@ package aerobay
 
 import (
 	"context"
-	"errors"
 	"net/http"
 
 	"github.com/gocolly/colly/v2"
@@ -19,22 +18,14 @@ func (a AeroBay) Login(ctx context.Context, username, password string) ([]*http.
 
 	// Set up HTML parsing for CSRF token
 	var csrfToken string
-	tokenC.OnHTML(
-		"input[name=\"_csrf\"]", func(e *colly.HTMLElement) error {
-			csrfToken = e.Attr("value")
-			return nil
-		},
-	)
+	tokenC.OnHTMLRequired("input[name=\"_csrf\"]", func(x *collyx.Extractor) error {
+		csrfToken = x.Attr("", "value")
+		return nil
+	})
 
 	// Visit base URL to get CSRF token
 	if err := tokenC.Visit(baseURL, nil); err != nil {
 		return nil, err
-	}
-	if csrfToken == "" {
-		return nil, &apperror.Error{
-			Kind:  apperror.ErrSiteChanged,
-			Cause: errors.New("csrf token not found"),
-		}
 	}
 
 	// Set up login success detection

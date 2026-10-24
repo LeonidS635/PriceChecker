@@ -5,8 +5,7 @@ import (
 
 	"github.com/LeonidS635/PriceChecker/backend/services/search/pkg/collyx"
 	"github.com/LeonidS635/PriceChecker/backend/services/search/pkg/resilience"
-	"github.com/LeonidS635/PriceChecker/backend/services/search/session-manager/internal/parsers-registry/parsers/authtransport"
-	"github.com/LeonidS635/PriceChecker/backend/services/search/session-manager/internal/parsers-registry/parsers/common"
+	"github.com/LeonidS635/PriceChecker/backend/services/search/session-manager/internal/parsers-registry/parsers/common/authtransport"
 )
 
 type AeroBay struct {
@@ -19,7 +18,7 @@ func New() AeroBay {
 			collyx.WithAllowedRevisit(),
 			collyx.WithAllowedDomains(domain),
 			collyx.WithTransport(resilience.MustNewTransport(authtransport.LoginProfile, http.DefaultTransport)),
-			collyx.WithErrorMapper(common.MapError),
+			collyx.WithErrorMapper(authtransport.MapError),
 		},
 	}
 }

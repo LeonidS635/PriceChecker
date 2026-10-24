@@ -53,3 +53,14 @@ func (id ID) String() string {
 		return "Unknown"
 	}
 }
+
+func (id ID) IsValid() bool {
+	switch id {
+	case Aerobay, AeroSpareParts, AircraftSpruce, AirPowerInc,
+		AJWEventory, AllAero, BoeingShop, Dasi, LASAero,
+		Proponent, SatAir, SCross, SkySpares, Wencor:
+		return true
+	default:
+		return false
+	}
+}

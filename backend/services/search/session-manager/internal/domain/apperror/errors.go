@@ -8,6 +8,7 @@ import (
 )
 
 var (
+	ErrInvalidArgument      = errors.New("invalid argument")
 	ErrInvalidCredentials   = errors.New("invalid credentials")
 	ErrUnexpectedStatusCode = errors.New("unexpected status code")
 	ErrUpstreamUnavailable  = errors.New("upstream unavailable")
@@ -19,6 +20,7 @@ var (
 type Operation string
 
 const (
+	OperationEnsure Operation = "ensure"
 	OperationLogin  Operation = "login"
 	OperationLogout Operation = "logout"
 )

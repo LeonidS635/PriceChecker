@@ -71,9 +71,9 @@ func WithErrorMapper(errMapper ErrorMapper) Option {
 	}
 }
 
-// WithIgnoreStatusCode treats the given HTTP status as a non-error.
-func WithIgnoreStatusCode(code int) Option {
+// WithSuppressStatusCode treats the given HTTP status as a non-error.
+func WithSuppressStatusCode(code int) Option {
 	return func(c *Collector) {
-		c.codesToIgnore = append(c.codesToIgnore, code)
+		c.codesToSuppress = append(c.codesToSuppress, code)
 	}
 }

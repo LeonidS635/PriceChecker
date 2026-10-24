@@ -1,4 +1,4 @@
-package common
+package searchtransport
 
 import (
 	"context"
@@ -6,21 +6,21 @@ import (
 	"net/http"
 
 	"github.com/LeonidS635/PriceChecker/backend/services/search/pkg/resilience/reserr"
-	"github.com/LeonidS635/PriceChecker/backend/services/search/session-manager/internal/domain/apperror"
+	"github.com/LeonidS635/PriceChecker/backend/services/search/searcher/internal/domain/apperror"
 	"github.com/gocolly/colly/v2"
 )
 
+// MapError translates HTTP and transport failures into searcher-owned errors.
 func MapError(resp *colly.Response, err error) error {
-	var appErr *apperror.Error
-	if errors.As(err, &appErr) {
-		return err
+	if appErr, ok := errors.AsType[*apperror.Error](err); ok {
+		return appErr
 	}
 
 	switch {
 	case errors.Is(err, reserr.ErrCircuitBreakerOpen),
 		errors.Is(err, reserr.ErrRetryBudgetExceeded):
 		return &apperror.Error{
-			Kind:  apperror.ErrUpstreamUnavailable,
+			Kind:  apperror.ErrUnavailable,
 			Cause: err,
 		}
 	case errors.Is(err, context.Canceled),
@@ -30,13 +30,20 @@ func MapError(resp *colly.Response, err error) error {
 
 	if resp != nil && resp.StatusCode != 0 {
 		switch {
-		case resp.StatusCode == http.StatusTooManyRequests, resp.StatusCode >= 500:
+		case resp.StatusCode == http.StatusUnauthorized,
+			resp.StatusCode == http.StatusForbidden:
 			return &apperror.Error{
-				Kind:       apperror.ErrUpstreamUnavailable,
+				Kind:       apperror.ErrUnauthorized,
 				StatusCode: resp.StatusCode,
 				Cause:      err,
 			}
-		case resp.StatusCode < 200 || resp.StatusCode >= 300:
+		case resp.StatusCode == http.StatusTooManyRequests, resp.StatusCode >= 500:
+			return &apperror.Error{
+				Kind:       apperror.ErrUnavailable,
+				StatusCode: resp.StatusCode,
+				Cause:      err,
+			}
+		case resp.StatusCode < 200 || resp.StatusCode >= 400:
 			return &apperror.Error{
 				Kind:       apperror.ErrUnexpectedStatusCode,
 				StatusCode: resp.StatusCode,
@@ -48,7 +55,7 @@ func MapError(resp *colly.Response, err error) error {
 	if err != nil {
 		if reserr.IsTransportFailure(err) {
 			return &apperror.Error{
-				Kind:  apperror.ErrUpstreamUnavailable,
+				Kind:  apperror.ErrUnavailable,
 				Cause: err,
 			}
 		}
@@ -57,5 +64,6 @@ func MapError(resp *colly.Response, err error) error {
 			Cause: err,
 		}
 	}
+
 	return nil
 }

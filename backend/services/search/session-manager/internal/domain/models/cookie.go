@@ -90,3 +90,4 @@ func GenerationFromInt64(v int64) Generation { return Generation{v: v} }
 func (g Generation) Int64() int64            { return g.v }
 func (g Generation) After(o Generation) bool { return g.v > o.v }
 func (g Generation) IsZero() bool            { return g.v == 0 }
+func (g Generation) IsValid() bool           { return g.v >= 0 }

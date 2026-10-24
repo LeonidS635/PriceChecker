@@ -69,11 +69,14 @@ func errToGRPC(err error) error {
 	case errors.Is(err, context.DeadlineExceeded):
 		return status.Error(codes.DeadlineExceeded, err.Error())
 
+	case errors.Is(err, apperror.ErrInvalidArgument):
+		return status.Error(codes.InvalidArgument, err.Error())
+
 	case errors.Is(err, apperror.ErrInvalidCredentials):
 		return status.Error(codes.Unauthenticated, err.Error())
 
 	case errors.Is(err, apperror.ErrUnsupportedSite):
-		return status.Error(codes.InvalidArgument, err.Error())
+		return status.Error(codes.NotFound, err.Error())
 
 	case errors.Is(err, apperror.ErrSiteChanged):
 		return status.Error(codes.FailedPrecondition, err.Error())

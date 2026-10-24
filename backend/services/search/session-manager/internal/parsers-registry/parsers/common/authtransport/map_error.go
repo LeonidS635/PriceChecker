@@ -1,0 +1,60 @@
+package authtransport
+
+import (
+	"context"
+	"errors"
+	"net/http"
+
+	"github.com/LeonidS635/PriceChecker/backend/services/search/pkg/resilience/reserr"
+	"github.com/LeonidS635/PriceChecker/backend/services/search/session-manager/internal/domain/apperror"
+	"github.com/gocolly/colly/v2"
+)
+
+func MapError(resp *colly.Response, err error) error {
+	if appErr, ok := errors.AsType[*apperror.Error](err); ok {
+		return appErr
+	}
+
+	switch {
+	case errors.Is(err, reserr.ErrCircuitBreakerOpen),
+		errors.Is(err, reserr.ErrRetryBudgetExceeded):
+		return &apperror.Error{
+			Kind:  apperror.ErrUpstreamUnavailable,
+			Cause: err,
+		}
+	case errors.Is(err, context.Canceled),
+		errors.Is(err, context.DeadlineExceeded):
+		return err
+	}
+
+	if resp != nil && resp.StatusCode != 0 {
+		switch {
+		case resp.StatusCode == http.StatusTooManyRequests, resp.StatusCode >= 500:
+			return &apperror.Error{
+				Kind:       apperror.ErrUpstreamUnavailable,
+				StatusCode: resp.StatusCode,
+				Cause:      err,
+			}
+		case resp.StatusCode < 200 || resp.StatusCode >= 300:
+			return &apperror.Error{
+				Kind:       apperror.ErrUnexpectedStatusCode,
+				StatusCode: resp.StatusCode,
+				Cause:      err,
+			}
+		}
+	}
+
+	if err != nil {
+		if reserr.IsTransportFailure(err) {
+			return &apperror.Error{
+				Kind:  apperror.ErrUpstreamUnavailable,
+				Cause: err,
+			}
+		}
+		return &apperror.Error{
+			Kind:  apperror.ErrInternal,
+			Cause: err,
+		}
+	}
+	return nil
+}
