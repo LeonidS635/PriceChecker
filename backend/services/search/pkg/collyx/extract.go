@@ -105,9 +105,13 @@ func (x *Extractor) Text(selector string) string {
 	return x.text(selector, true)
 }
 
-// OptText returns normalized text, or "" if missing/empty.
-func (x *Extractor) OptText(selector string) string {
-	return x.text(selector, false)
+// OptText returns normalized text, or nil if missing/empty.
+func (x *Extractor) OptText(selector string) *string {
+	text := x.text(selector, false)
+	if text == "" {
+		return nil
+	}
+	return &text
 }
 
 func (x *Extractor) text(selector string, required bool) string {
@@ -126,9 +130,13 @@ func (x *Extractor) Attr(selector, attr string) string {
 	return x.attr(selector, attr, true)
 }
 
-// OptAttr returns an attribute, or "" if missing/empty.
-func (x *Extractor) OptAttr(selector, attr string) string {
-	return x.attr(selector, attr, false)
+// OptAttr returns a trimmed attribute, or nil if missing/empty.
+func (x *Extractor) OptAttr(selector, attr string) *string {
+	value := x.attr(selector, attr, false)
+	if value == "" {
+		return nil
+	}
+	return &value
 }
 
 func (x *Extractor) attr(selector, attr string, required bool) string {
@@ -166,31 +174,32 @@ func (x *Extractor) selection(selector string, required bool) *goquery.Selection
 
 // Parse scopes into selector and runs parse.
 func (x *Extractor) Parse[T any](selector string, parse func(*Extractor) (T, error)) T {
-	return x.parse(selector, parse, true)
+	value, _ := x.parse(selector, parse, true)
+	return value
 }
 
-// OptParse like Parse, but a missing node yields zero without error.
-func (x *Extractor) OptParse[T any](selector string, parse func(*Extractor) (T, error)) T {
-	return x.parse(selector, parse, false)
-}
-
-func (x *Extractor) parse[T any](selector string, parse func(*Extractor) (T, error), required bool) T {
-	var zero T
-	if !x.OK() {
-		return zero
+// OptParse returns nil for a missing node or a parse failure.
+func (x *Extractor) OptParse[T any](selector string, parse func(*Extractor) (T, error)) *T {
+	value, ok := x.parse(selector, parse, false)
+	if !ok {
+		return nil
 	}
+	return &value
+}
 
+func (x *Extractor) parse[T any](selector string, parse func(*Extractor) (T, error), required bool) (T, bool) {
+	var zero T
 	child := x.sub(selector, required)
 	if !child.OK() || child.Empty() {
-		return zero
+		return zero, false
 	}
 
 	v, err := parse(child)
 	if err != nil {
 		x.fail(x.childPath(selector), err)
-		return zero
+		return zero, false
 	}
-	return v
+	return v, child.OK()
 }
 
 func (x *Extractor) node(selector string, required bool) *goquery.Selection {

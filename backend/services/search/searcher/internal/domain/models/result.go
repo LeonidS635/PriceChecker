@@ -1,6 +1,9 @@
 package models
 
-import "github.com/LeonidS635/PriceChecker/backend/services/search/pkg/sites"
+import (
+	"github.com/LeonidS635/PriceChecker/backend/services/search/pkg/sites"
+	"github.com/google/uuid"
+)
 
 type ResultErrorCode string
 
@@ -23,8 +26,8 @@ type ResultError struct {
 
 // Result is a terminal outcome of a search task.
 type Result struct {
-	TaskID     string
-	RequestID  string
+	TaskID     uuid.UUID
+	SearchID   uuid.UUID
 	SiteID     sites.ID
 	PartNumber string
 	Offers     []Offer

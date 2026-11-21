@@ -1,22 +1,23 @@
 package sites
 
-type ID uint8
+type ID uint32
 
 const (
-	Aerobay ID = iota
-	AeroSpareParts
-	AircraftSpruce
-	AirPowerInc
-	AJWEventory
-	AllAero
-	BoeingShop
-	Dasi
-	LASAero
-	Proponent
-	SatAir
-	SCross
-	SkySpares
-	Wencor
+	Unknown        ID = 0
+	Aerobay        ID = 1
+	AeroSpareParts ID = 2
+	AircraftSpruce ID = 3
+	AirPowerInc    ID = 4
+	AJWEventory    ID = 5
+	AllAero        ID = 6
+	BoeingShop     ID = 7
+	Dasi           ID = 8
+	LASAero        ID = 9
+	Proponent      ID = 10
+	SatAir         ID = 11
+	SCross         ID = 12
+	SkySpares      ID = 13
+	Wencor         ID = 14
 )
 
 func (id ID) String() string {
@@ -55,12 +56,5 @@ func (id ID) String() string {
 }
 
 func (id ID) IsValid() bool {
-	switch id {
-	case Aerobay, AeroSpareParts, AircraftSpruce, AirPowerInc,
-		AJWEventory, AllAero, BoeingShop, Dasi, LASAero,
-		Proponent, SatAir, SCross, SkySpares, Wencor:
-		return true
-	default:
-		return false
-	}
+	return id > Unknown && id <= Wencor
 }

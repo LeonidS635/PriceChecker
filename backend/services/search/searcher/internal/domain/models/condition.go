@@ -5,10 +5,10 @@ import (
 	"strings"
 )
 
-type Condition int
+type ConditionCode int32
 
 const (
-	ConditionUnknown Condition = iota
+	ConditionUnknown ConditionCode = iota
 	ConditionNS
 	ConditionNE
 	ConditionOH
@@ -17,8 +17,8 @@ const (
 	ConditionREP
 )
 
-// ParseCondition maps a portal condition label/code to Condition.
-func ParseCondition(cnd string) (Condition, error) {
+// ParseConditionCode maps a portal condition label/code to ConditionCode.
+func ParseConditionCode(cnd string) (ConditionCode, error) {
 	switch c := strings.ToLower(strings.TrimSpace(cnd)); c {
 	case "new surplus", "ns":
 		return ConditionNS, nil

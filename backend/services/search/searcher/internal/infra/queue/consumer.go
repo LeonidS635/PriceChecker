@@ -19,7 +19,6 @@ type ConsumerConfig struct {
 	MaxDeliver    int
 }
 
-// Consumer is a JetStream pull consumer of task messages.
 type Consumer struct {
 	js   jetstream.JetStream
 	iter jetstream.MessagesContext
@@ -31,7 +30,6 @@ func NewConsumer(js jetstream.JetStream, cfg ConsumerConfig, log *slog.Logger) *
 	return &Consumer{js: js, cfg: cfg, log: log}
 }
 
-// Start creates the durable consumer and message iterator.
 func (c *Consumer) Start(ctx context.Context) error {
 	cons, err := c.js.CreateOrUpdateConsumer(ctx, c.cfg.StreamName, jetstream.ConsumerConfig{
 		Durable:       c.cfg.Durable,
@@ -51,7 +49,6 @@ func (c *Consumer) Start(ctx context.Context) error {
 	}
 	c.iter = iter
 
-	// Next() blocks and does not take ctx — stop the iterator on cancel.
 	go func() {
 		<-ctx.Done()
 		iter.Stop()
@@ -78,7 +75,7 @@ func (c *Consumer) Next(ctx context.Context) (pipeline.Message, error) {
 			return nil, fmt.Errorf("fetch next message: %w", err)
 		}
 
-		task, err := decodeTask(msg.Data())
+		task, err := taskToModel(msg.Data())
 		if err != nil {
 			c.log.Error("invalid task message", "err", err)
 			_ = msg.Term()

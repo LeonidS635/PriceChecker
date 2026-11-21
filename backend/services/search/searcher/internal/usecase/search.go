@@ -47,7 +47,7 @@ func (uc *SearchUseCase) Search(ctx context.Context, input SearchInput) ([]model
 			}
 		}
 
-		offers, err := uc.parser.Search(ctx, session.Cookies.ToHTTP(), input.PartNumber)
+		offers, err := uc.parser.Search(ctx, session.Cookies, input.PartNumber)
 		if err != nil {
 			if errors.Is(err, apperror.ErrUnauthorized) {
 				invalidGeneration = session.Generation

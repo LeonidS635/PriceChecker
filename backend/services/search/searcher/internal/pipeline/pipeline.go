@@ -79,7 +79,7 @@ func (p *Pipeline) handle(ctx context.Context, msg Message) {
 
 	log := p.log.With(
 		"task_id", task.TaskID,
-		"request_id", task.RequestID,
+		"search_id", task.SearchID,
 		"site_id", task.SiteID,
 		"part_number", task.PartNumber,
 	)
@@ -104,7 +104,7 @@ func (p *Pipeline) process(ctx context.Context, task models.Task) error {
 
 	result := models.Result{
 		TaskID:     task.TaskID,
-		RequestID:  task.RequestID,
+		SearchID:   task.SearchID,
 		SiteID:     task.SiteID,
 		PartNumber: task.PartNumber,
 		Offers:     offers,

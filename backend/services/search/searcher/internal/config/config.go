@@ -183,7 +183,7 @@ func parseSiteID(value string) (sites.ID, error) {
 		return 0, fmt.Errorf("%s must not be empty", envSiteID)
 	}
 
-	n, err := strconv.ParseUint(value, 10, 8)
+	n, err := strconv.ParseUint(value, 10, 32)
 	if err != nil {
 		return 0, fmt.Errorf("invalid %s %q: %w", envSiteID, value, err)
 	}

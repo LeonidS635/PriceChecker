@@ -2,7 +2,6 @@ package usecase
 
 import (
 	"context"
-	"net/http"
 	"time"
 
 	"github.com/LeonidS635/PriceChecker/backend/services/search/pkg/sites"
@@ -16,7 +15,7 @@ type (
 	}
 
 	Parser interface {
-		Search(ctx context.Context, cookies []*http.Cookie, partNumber string) ([]models.Offer, error)
+		Search(ctx context.Context, cookies models.Cookies, partNumber string) ([]models.Offer, error)
 	}
 )
 

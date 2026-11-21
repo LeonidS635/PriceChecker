@@ -7,8 +7,8 @@ import (
 
 // Task is a single part search request delivered via the task queue.
 type Task struct {
-	TaskID     string
-	RequestID  string
+	TaskID     uuid.UUID
+	SearchID   uuid.UUID
 	UserID     uuid.UUID
 	SiteID     sites.ID
 	PartNumber string

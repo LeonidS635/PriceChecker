@@ -8,8 +8,8 @@ import (
 	"github.com/LeonidS635/PriceChecker/backend/services/search/pkg/collyx"
 	"github.com/LeonidS635/PriceChecker/backend/services/search/searcher/internal/domain/apperror"
 	"github.com/LeonidS635/PriceChecker/backend/services/search/searcher/internal/domain/models"
+	"github.com/LeonidS635/PriceChecker/backend/services/search/searcher/internal/parsers-registry/parsers/common/fieldparse"
 	"github.com/LeonidS635/PriceChecker/backend/services/search/searcher/internal/parsers-registry/parsers/common/pagination"
-	"github.com/LeonidS635/PriceChecker/backend/services/search/searcher/internal/parsers-registry/parsers/common/parser"
 )
 
 const (
@@ -40,7 +40,7 @@ func (a AeroBay) Search(ctx context.Context, cookies []*http.Cookie, partNumber 
 
 	var offers []models.Offer
 	c.OnHTMLRequired("body", func(body *collyx.Extractor) error {
-		if strings.EqualFold(body.OptText(priceCellSelector), "Log in") {
+		if priceText := body.OptText(priceCellSelector); priceText != nil && strings.EqualFold(*priceText, "Log in") {
 			return &apperror.Error{Kind: apperror.ErrUnauthorized}
 		}
 
@@ -56,11 +56,11 @@ func (a AeroBay) Search(ctx context.Context, cookies []*http.Cookie, partNumber 
 		})
 
 		body.Each(paginationSelector, func(_ int, link *collyx.Extractor) {
-			if !strings.EqualFold(link.OptText(""), "Next") {
+			if label := link.OptText(""); label == nil || !strings.EqualFold(*label, "Next") {
 				return
 			}
 
-			if link.OptAttr("", "class") == "disabled" {
+			if class := link.OptAttr("", "class"); class != nil && *class == "disabled" {
 				return
 			}
 			err := pager.SetNext(link.Attr("", "href"))
@@ -80,28 +80,30 @@ func (a AeroBay) Search(ctx context.Context, cookies []*http.Cookie, partNumber 
 
 func parseOffer(x *collyx.Extractor) models.Offer {
 	offer := models.Offer{
-		PartNumber:  x.Text(partNumberSelector),
-		Description: x.OptAttr(descriptionSelector, "title"),
-		Condition:   x.Parse(conditionSelector, parser.Condition),
-		QTY:         x.Parse(qtySelector, parser.Int),
-		Price:       x.Parse(priceCellSelector, parsePrice),
-		Warehouse:   x.OptAttr(warehouseSelector, "title"),
-		LeadTime:    x.OptText(leadTimeSelector),
+		PartNumber:    x.Text(partNumberSelector),
+		Description:   x.OptAttr(descriptionSelector, "title"),
+		ConditionCode: new(x.Parse(conditionSelector, fieldparse.ConditionCode)),
+		QTY:           new(x.Parse(qtySelector, fieldparse.Int32)),
+		Price:         x.Parse(priceCellSelector, parsePrice),
+		Warehouse:     x.OptAttr(warehouseSelector, "title"),
+		LeadTime:      x.OptText(leadTimeSelector),
 	}
-	if strings.EqualFold(offer.LeadTime, "N/A") {
-		offer.LeadTime = ""
+	if offer.LeadTime != nil && strings.EqualFold(*offer.LeadTime, "N/A") {
+		offer.LeadTime = nil
 	}
 
 	return offer
 }
 
-func parsePrice(x *collyx.Extractor) (float32, error) {
+func parsePrice(x *collyx.Extractor) (*models.Price, error) {
 	if x.OptSelection(priceAskSelector).Length() > 0 {
-		return 0, nil
+		return nil, nil
 	}
 
-	major := x.Parse(priceMajorSelector, parser.Int)
-	minor := x.Parse(priceMinorSelector, parser.Int)
+	price := models.Price{
+		Dollars: x.Parse(priceMajorSelector, fieldparse.Uint32),
+		Cents:   x.Parse(priceMinorSelector, fieldparse.Uint32),
+	}
 
-	return float32(major) + float32(minor)/100, nil
+	return &price, nil
 }

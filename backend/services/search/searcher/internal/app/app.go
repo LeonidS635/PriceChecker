@@ -23,17 +23,19 @@ type Config struct {
 }
 
 type App struct {
-	pipeline *pipeline.Pipeline
-	natsConn *nats.Conn
-	grpcConn *grpc.ClientConn
-	log      *slog.Logger
-	cfg      Config
+	pipeline   *pipeline.Pipeline
+	natsConn   *nats.Conn
+	natsClosed chan struct{}
+	grpcConn   *grpc.ClientConn
+	log        *slog.Logger
+	cfg        Config
 }
 
 func New(cfg config.Config) (_ *App, err error) {
 	log := slog.Default()
 	a := &App{
-		log: log,
+		log:        log,
+		natsClosed: make(chan struct{}),
 		cfg: Config{
 			ShutdownTimeout: cfg.Runtime.ShutdownTimeout,
 		},
@@ -44,7 +46,9 @@ func New(cfg config.Config) (_ *App, err error) {
 		}
 	}()
 
-	a.natsConn, err = nats.Connect(cfg.NATS.URL)
+	a.natsConn, err = nats.Connect(cfg.NATS.URL, nats.ClosedHandler(func(*nats.Conn) {
+		close(a.natsClosed)
+	}))
 	if err != nil {
 		return nil, fmt.Errorf("nats connect: %w", err)
 	}
@@ -106,20 +110,16 @@ func (a *App) Close() {
 	ctx, cancel := context.WithTimeout(context.Background(), a.cfg.ShutdownTimeout)
 	defer cancel()
 
-	done := make(chan struct{})
-	go func() {
-		defer close(done)
-		if a.natsConn != nil {
-			if err := a.natsConn.Drain(); err != nil {
-				a.log.Error("nats drain", "err", err)
+	if a.natsConn != nil {
+		if err := a.natsConn.Drain(); err != nil {
+			a.log.Error("nats drain", "err", err)
+		} else {
+			select {
+			case <-a.natsClosed:
+			case <-ctx.Done():
+				a.log.Warn("searcher shutdown timed out")
 			}
 		}
-	}()
-
-	select {
-	case <-done:
-	case <-ctx.Done():
-		a.log.Warn("searcher shutdown timed out")
 	}
 
 	a.close()
