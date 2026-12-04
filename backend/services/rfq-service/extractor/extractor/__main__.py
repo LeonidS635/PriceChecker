@@ -1,14 +1,12 @@
 from __future__ import annotations
 
+import asyncio
 import logging
+import signal
 
-from extractor.anonymizer.gliner import GLiNERAnonymizer
 from extractor.config import Settings
 from extractor.consumer.nats import NATSConsumer
-from extractor.llm.openai import OpenAILLMClient
-from extractor.pipeline import run
-from extractor.publisher.nats import NATSPublisher
-from extractor.storage.s3 import S3Storage
+from extractor.worker import JobWorker
 
 logger = logging.getLogger(__name__)
 
@@ -19,18 +17,28 @@ def main() -> None:
         format="%(asctime)s %(levelname)s %(name)s %(message)s",
     )
 
-    settings = Settings.from_env()
+    asyncio.run(run(Settings.from_env()))
 
-    anonymizer = GLiNERAnonymizer(device=settings.gliner_device)
-    anonymizer.warmup()
 
-    run(
-        consumer=NATSConsumer(settings),
-        storage=S3Storage(settings),
-        llm=OpenAILLMClient(settings),
-        anonymizer=anonymizer,
-        publisher=NATSPublisher(settings),
-    )
+async def run(settings: Settings) -> None:
+    worker = JobWorker(settings.job_timeout_seconds)
+    consumer = NATSConsumer(settings)
+    loop = asyncio.get_running_loop()
+    task = asyncio.current_task()
+    assert task is not None
+    for sig in (signal.SIGINT, signal.SIGTERM):
+        loop.add_signal_handler(sig, task.cancel)
+
+    try:
+        while True:
+            await worker.start()
+            await consumer.consume(worker.process)
+    except asyncio.CancelledError:
+        logger.info("Extractor stopping")
+    finally:
+        await worker.close()
+        for sig in (signal.SIGINT, signal.SIGTERM):
+            loop.remove_signal_handler(sig)
 
 
 if __name__ == "__main__":

@@ -4,7 +4,6 @@ import json
 import logging
 
 from extractor.anonymizer.client import Anonymizer
-from extractor.consumer.client import Consumer
 from extractor.converters.text import to_text
 from extractor.llm.client import LLMClient
 from extractor.models import ExtractedPart, ExtractionResult, RfqJob
@@ -16,22 +15,7 @@ logger = logging.getLogger(__name__)
 _CACHE_PREFIX = "_extraction_cache"
 
 
-def run(
-    consumer: Consumer,
-    storage: Storage,
-    llm: LLMClient,
-    anonymizer: Anonymizer,
-    publisher: Publisher,
-) -> None:
-    """Start the blocking consumer loop. Returns only on keyboard interrupt."""
-
-    def handle(body: bytes) -> None:
-        _process_message(body, storage, llm, anonymizer, publisher)
-
-    consumer.consume(handle)
-
-
-def _process_message(
+def process_message(
     body: bytes,
     storage: Storage,
     llm: LLMClient,

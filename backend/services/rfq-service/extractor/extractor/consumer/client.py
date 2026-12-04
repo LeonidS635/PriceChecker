@@ -1,14 +1,10 @@
 from __future__ import annotations
 
-from typing import Callable, Protocol
+from collections.abc import Awaitable, Callable
+from typing import Protocol
 
 
 class Consumer(Protocol):
-    def consume(self, callback: Callable[[bytes], None]) -> None:
-        """Block and call callback for each delivered message body.
-
-        The implementation is responsible for acking the message after the
-        callback returns without raising and nacking (requeue=False) when
-        the callback raises.
-        """
+    async def consume(self, callback: Callable[[bytes], Awaitable[None]]) -> None:
+        """Process sequentially until an error; settle that delivery and return to the caller."""
         ...
