@@ -1,0 +1,46 @@
+dir: '{{.ConfigDir}}/mocks/{{trimPrefix "github.com/LeonidS635/PriceChecker/backend/services/search/orchestrator/internal/" .SrcPackagePath}}'
+filename: '{{.InterfaceName | snakecase}}.go'
+pkgname: mocks
+structname: '{{.InterfaceName}}'
+template: testify
+packages:
+  github.com/LeonidS635/PriceChecker/backend/services/search/orchestrator/internal/api/grpc:
+    interfaces:
+      SearchStarter:
+      SearchGetter:
+      SearchWatcher:
+  github.com/LeonidS635/PriceChecker/backend/services/search/orchestrator/internal/queue/consumer:
+    interfaces:
+      Handler:
+      ResultSaver:
+      ResultSource:
+  github.com/LeonidS635/PriceChecker/backend/services/search/orchestrator/internal/queue/publisher:
+    interfaces:
+      MessagePublisher:
+  github.com/LeonidS635/PriceChecker/backend/services/search/orchestrator/internal/storage:
+    interfaces:
+      Repository:
+  github.com/LeonidS635/PriceChecker/backend/services/search/orchestrator/internal/usecase:
+    interfaces:
+      Storage:
+  github.com/LeonidS635/PriceChecker/backend/services/search/orchestrator/internal/workflow:
+    interfaces:
+      GetSearchUseCase:
+      SaveResultUseCase:
+      SearchStream:
+      StartSearchUseCase:
+      TaskPublisher:
+      WatchSearchUseCase:
+  github.com/nats-io/nats.go/jetstream:
+    config:
+      dir: '{{.ConfigDir}}/mocks/jetstream'
+    interfaces:
+      JetStream:
+      Consumer:
+      MessagesContext:
+      Msg:
+  google.golang.org/grpc:
+    config:
+      dir: '{{.ConfigDir}}/mocks/grpc'
+    interfaces:
+      ServerStreamingServer:

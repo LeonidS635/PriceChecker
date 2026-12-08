@@ -1,0 +1,26 @@
+FROM golang:1.27.2 AS source
+
+WORKDIR /src
+ENV CGO_ENABLED=0
+
+COPY go.mod go.sum ./
+RUN go mod download
+
+COPY services/search/pkg ./services/search/pkg
+COPY services/search/orchestrator ./services/search/orchestrator
+
+FROM source AS build-tests
+RUN go test -mod=readonly -c -tags=e2e -o /out/e2e.test ./services/search/orchestrator/tests/e2e
+
+FROM source AS build-redis-tests
+RUN go test -mod=readonly -c -tags=integration -o /out/redis.test ./services/search/orchestrator/internal/storage/redis
+
+FROM scratch AS redis-tests
+COPY --from=build-redis-tests /out/redis.test /redis.test
+ENTRYPOINT ["/redis.test"]
+CMD ["-test.v", "-test.shuffle=on", "-test.timeout=1m"]
+
+FROM scratch AS tests
+COPY --from=build-tests /out/e2e.test /e2e.test
+ENTRYPOINT ["/e2e.test"]
+CMD ["-test.v", "-test.shuffle=on", "-test.timeout=2m"]

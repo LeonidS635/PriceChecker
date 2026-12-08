@@ -18,18 +18,15 @@ type TaskMessage struct {
 
 // ResultMessage is the NATS wire format for a terminal search result.
 type ResultMessage struct {
-	TaskID     uuid.UUID       `json:"task_id"`
-	SearchID   uuid.UUID       `json:"search_id"`
-	SiteID     uint32          `json:"site_id"`
-	PartNumber string          `json:"part_number"`
-	Offers     []OfferMessage  `json:"offers"`
-	Error      *ResultErrorMsg `json:"error,omitempty"`
+	TaskID   uuid.UUID       `json:"task_id"`
+	SearchID uuid.UUID       `json:"search_id"`
+	Offers   []OfferMessage  `json:"offers"`
+	Error    *ResultErrorMsg `json:"error,omitempty"`
 }
 
 type ResultErrorMsg struct {
 	Code    string `json:"code"`
 	Message string `json:"message"`
-	Details string `json:"details,omitempty"`
 }
 
 type PriceMessage struct {
@@ -53,10 +50,12 @@ func EncodeTask(msg TaskMessage) ([]byte, error) {
 	if err := msg.Validate(); err != nil {
 		return nil, err
 	}
+
 	data, err := json.Marshal(msg)
 	if err != nil {
 		return nil, fmt.Errorf("marshal task message: %w", err)
 	}
+
 	return data, nil
 }
 
@@ -65,9 +64,11 @@ func DecodeTask(data []byte) (TaskMessage, error) {
 	if err := json.Unmarshal(data, &msg); err != nil {
 		return TaskMessage{}, fmt.Errorf("unmarshal task message: %w", err)
 	}
+
 	if err := msg.Validate(); err != nil {
 		return TaskMessage{}, err
 	}
+
 	return msg, nil
 }
 
@@ -75,13 +76,12 @@ func EncodeResult(msg ResultMessage) ([]byte, error) {
 	if err := msg.Validate(); err != nil {
 		return nil, err
 	}
-	if msg.Offers == nil {
-		msg.Offers = []OfferMessage{}
-	}
+
 	data, err := json.Marshal(msg)
 	if err != nil {
 		return nil, fmt.Errorf("marshal result message: %w", err)
 	}
+
 	return data, nil
 }
 
@@ -90,12 +90,11 @@ func DecodeResult(data []byte) (ResultMessage, error) {
 	if err := json.Unmarshal(data, &msg); err != nil {
 		return ResultMessage{}, fmt.Errorf("unmarshal result message: %w", err)
 	}
-	if msg.Offers == nil {
-		msg.Offers = []OfferMessage{}
-	}
+
 	if err := msg.Validate(); err != nil {
 		return ResultMessage{}, err
 	}
+
 	return msg, nil
 }
 
@@ -103,15 +102,19 @@ func (m TaskMessage) Validate() error {
 	if m.TaskID == uuid.Nil {
 		return fmt.Errorf("task_id is required")
 	}
+
 	if m.SearchID == uuid.Nil {
 		return fmt.Errorf("search_id is required")
 	}
+
 	if m.UserID == uuid.Nil {
 		return fmt.Errorf("user_id is required")
 	}
+
 	if m.PartNumber == "" {
 		return fmt.Errorf("part_number is required")
 	}
+
 	return nil
 }
 
@@ -119,11 +122,20 @@ func (m ResultMessage) Validate() error {
 	if m.TaskID == uuid.Nil {
 		return fmt.Errorf("task_id is required")
 	}
+
 	if m.SearchID == uuid.Nil {
 		return fmt.Errorf("search_id is required")
 	}
-	if m.PartNumber == "" {
-		return fmt.Errorf("part_number is required")
+
+	if m.Error != nil {
+		if m.Error.Code == "" || m.Error.Message == "" {
+			return fmt.Errorf("error code and message are required")
+		}
+
+		if len(m.Offers) != 0 {
+			return fmt.Errorf("result cannot contain both offers and an error")
+		}
 	}
+
 	return nil
 }

@@ -1,0 +1,88 @@
+syntax = "proto3";
+
+package orchestrator;
+
+option go_package = "github.com/LeonidS635/PriceChecker/backend/services/search/orchestrator/pkg/pb/orchestrator;orchestratorpb";
+
+service Orchestrator {
+  // Starts a search for offers for each part number on each selected site.
+  // Returns the search ID and the tasks whose results are available via WatchSearch.
+  rpc CreateSearch(CreateSearchRequest) returns (CreateSearchResponse);
+
+  // Returns the task list for an existing search owned by the caller.
+  rpc GetSearch(GetSearchRequest) returns (GetSearchResponse);
+
+  // Streams offers or an error for each task in an existing search.
+  // Includes previously collected results unless after_cursor is supplied.
+  rpc WatchSearch(WatchSearchRequest) returns (stream WatchSearchResponse);
+}
+
+message CreateSearchRequest {
+  repeated string part_numbers = 1;
+  repeated uint32 site_ids = 2;
+}
+
+message CreateSearchResponse {
+  Search search = 1;
+}
+
+message GetSearchRequest {
+  string search_id = 1;
+}
+
+message GetSearchResponse {
+  Search search = 1;
+}
+
+message WatchSearchRequest {
+  string search_id = 1;
+
+  // Resume after a cursor from this search; omit to replay all results.
+  optional string after_cursor = 2;
+}
+
+message WatchSearchResponse {
+  Result result = 1;
+}
+
+message Search {
+  string search_id = 1;
+  repeated Task tasks = 2;
+}
+
+message Task {
+  string task_id = 1;
+  string part_number = 2;
+  uint32 site_id = 3;
+}
+
+message Result {
+  string task_id = 1;
+  repeated Offer offers = 2;
+  ResultError error = 3;
+
+  // Opaque cursor identifying this result's position within the search.
+  string cursor = 4;
+}
+
+message Offer {
+  string part_number = 1;
+  optional string description = 2;
+  Price price = 3;
+  optional int32 qty = 4;
+  optional int32 condition_code = 5;
+  optional string warehouse = 6;
+  optional string lead_time = 7;
+  repeated string interchangeable = 8;
+  repeated string other_information = 9;
+}
+
+message Price {
+  uint32 dollars = 1;
+  uint32 cents = 2;
+}
+
+message ResultError {
+  string code = 1;
+  string message = 2;
+}

@@ -1,0 +1,72 @@
+services:
+  redis:
+    image: redis:7.4.2-alpine
+    command: [redis-server, --save, "", --appendonly, "no"]
+    healthcheck:
+      test: [CMD, redis-cli, ping]
+      interval: 1s
+      timeout: 1s
+      retries: 30
+
+  nats:
+    image: nats:2.14.3-alpine
+    command: [--jetstream, --store_dir, /data, --http_port, "8222"]
+    tmpfs: [/data]
+    healthcheck:
+      test: [CMD, wget, -q, -O, /dev/null, "http://127.0.0.1:8222/healthz?js-enabled-only=true"]
+      interval: 1s
+      timeout: 1s
+      retries: 30
+
+  nats-init:
+    image: natsio/nats-box:0.20.2
+    depends_on:
+      nats:
+        condition: service_healthy
+    entrypoint: [/bin/sh, -ec]
+    command:
+      - |
+        nats --server=nats://nats:4222 stream add E2E_TASKS \
+          --subjects='search.tasks.*' --storage=file --retention=limits --defaults
+        nats --server=nats://nats:4222 stream add E2E_RESULTS \
+          --subjects=search.results --storage=file --retention=limits --defaults
+
+  orchestrator:
+    build:
+      context: ../../../..
+      dockerfile: services/search/orchestrator/Dockerfile
+    depends_on:
+      redis:
+        condition: service_healthy
+      nats-init:
+        condition: service_completed_successfully
+    environment:
+      ORCHESTRATOR_REDIS_URL: redis://redis:6379/0
+      ORCHESTRATOR_NATS_URL: nats://nats:4222
+      ORCHESTRATOR_NATS_CONSUMER_STREAM: E2E_RESULTS
+      ORCHESTRATOR_NATS_CONSUMER_DURABLE: orchestrator-e2e
+      ORCHESTRATOR_USECASE_ENABLED_SITES: "1,11"
+      ORCHESTRATOR_USECASE_SEARCH_LIFETIME: 15s
+      ORCHESTRATOR_GRPC_ADDRESS: ":50052"
+      ORCHESTRATOR_GRPC_CURSOR_SIGNING_KEY: ZTJlLXRlc3Qtc2lnbmluZy1rZXk=
+      ORCHESTRATOR_GRPC_MAX_WATCH_SLOTS: "16"
+      ORCHESTRATOR_REDIS_BLOCKING_POOL_SIZE: "16"
+      ORCHESTRATOR_STORAGE_OPERATION_TIMEOUT: 1s
+      ORCHESTRATOR_WORKFLOW_START_SEARCH_TIMEOUT: 3s
+      ORCHESTRATOR_WORKFLOW_SAVE_RESULT_TIMEOUT: 3s
+      ORCHESTRATOR_NATS_PUBLISHER_PUBLISH_TIMEOUT: 1s
+      ORCHESTRATOR_NATS_CONSUMER_ACK_WAIT: 6s
+      ORCHESTRATOR_APP_INIT_TIMEOUT: 15s
+      ORCHESTRATOR_APP_SHUTDOWN_TIMEOUT: 5s
+
+  tests:
+    build:
+      context: ../../../..
+      dockerfile: services/search/orchestrator/tests/Dockerfile.test
+      target: tests
+    depends_on:
+      orchestrator:
+        condition: service_started
+    environment:
+      ORCHESTRATOR_E2E_GRPC_ADDRESS: orchestrator:50052
+      ORCHESTRATOR_E2E_NATS_URL: nats://nats:4222

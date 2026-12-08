@@ -1,6 +1,8 @@
-**/.env
-**/.env.*.local
-!**/.env.example
+### Local environment and runtime data ###
+.env
+.env.*
+!.env.example
+!.env.*.example
 /backend/credentials
 /backend/uploads
 
@@ -18,14 +20,9 @@ __pycache__/
 build/
 develop-eggs/
 dist/
-downloads/
 eggs/
 .eggs/
-lib/
-lib64/
-parts/
 sdist/
-var/
 wheels/
 *.egg-info/
 .installed.cfg
@@ -63,7 +60,11 @@ yarn-error.log*
 .pnpm-debug.log*
 
 ### Docker ###
+!Dockerfile.*
 docker-compose.override.yml
+docker-compose.override.yaml
+compose.override.yml
+compose.override.yaml
 
 ### Логи ###
 *.log
