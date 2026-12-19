@@ -4,15 +4,16 @@ import (
 	"github.com/LeonidS635/PriceChecker/backend/internal/dto"
 )
 
+type loginSharedState struct {
+	sessionURL string
+	err        error
+}
+
 type searchSharedState struct {
 	offers []dto.Offer
 	err    error
 
 	requestedPN string
-}
-
-func newSearchSharedState() *searchSharedState {
-	return &searchSharedState{}
 }
 
 func (s *searchSharedState) reset() {
