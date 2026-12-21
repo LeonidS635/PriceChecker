@@ -4,7 +4,11 @@ python-dotenv
 openai
 pydantic
 tenacity
-gliner
+gliner==0.2.28
+transformers==5.13.1
+huggingface-hub==1.26.1
+tokenizers==0.22.2
+sentencepiece==0.2.2
 python-docx
 openpyxl
 pdfminer.six

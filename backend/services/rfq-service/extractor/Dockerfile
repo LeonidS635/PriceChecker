@@ -21,10 +21,11 @@ RUN apt-get update \
 COPY requirements.txt .
 
 # Install PyTorch before the rest of the requirements.
-RUN if [ "$RFQ_GLINER_DEVICE" = "cuda" ]; then \
-      pip install --no-cache-dir torch; \
+ARG TORCH_VERSION=2.13.0
+RUN if [ "$DEVICE" = "cuda" ]; then \
+      pip install --no-cache-dir "torch==${TORCH_VERSION}"; \
     else \
-      pip install --no-cache-dir torch --index-url https://download.pytorch.org/whl/cpu; \
+      pip install --no-cache-dir "torch==${TORCH_VERSION}" --index-url https://download.pytorch.org/whl/cpu; \
     fi
 
 RUN pip install --no-cache-dir -r requirements.txt
